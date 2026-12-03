@@ -1,0 +1,19 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Payments.Swish.IsSwishId -> Osysharp.Payments.Swish.SwishClient.IsInstructionId
+Osysharp.Payments.Swish.SwishAmount -> Osysharp.Payments.Swish.SwishClient.Amount
+Osysharp.Payments.Swish.SwishCallback -> Osysharp.Payments.Swish.SwishPayments.Callback
+Osysharp.Payments.Swish.SwishCreated -> Osysharp.Payments.Swish.SwishClient.Created
+Osysharp.Payments.Swish.SwishError -> Osysharp.Payments.Swish.SwishClient.Error
+Osysharp.Payments.Swish.SwishInstructionId -> Osysharp.Payments.Swish.SwishClient.InstructionId
+Osysharp.Payments.Swish.SwishMessage -> Osysharp.Payments.Swish.SwishClient.Message
+Osysharp.Payments.Swish.SwishMinor -> Osysharp.Payments.Swish.SwishClient.MinorUnits
+Osysharp.Payments.Swish.SwishOpened -> Osysharp.Payments.Swish.SwishPayments.Opened
+Osysharp.Payments.Swish.SwishPatchOperation -> Osysharp.Payments.Swish.SwishClient.PatchOperation
+Osysharp.Payments.Swish.SwishPaymentRequest -> Osysharp.Payments.Swish.SwishClient.HeldPaymentRequest
+Osysharp.Payments.Swish.SwishPaymentRequestBody -> Osysharp.Payments.Swish.SwishClient.PaymentRequestBody
+Osysharp.Payments.Swish.SwishPhone -> Osysharp.Payments.Swish.SwishClient.PayerNumber
+Osysharp.Payments.Swish.SwishQrRequest -> Osysharp.Payments.Swish.SwishClient.QrRequest
+Osysharp.Payments.Swish.SwishReference -> Osysharp.Payments.Swish.SwishClient.Reference
+Osysharp.Payments.Swish.SwishRefund -> Osysharp.Payments.Swish.SwishClient.Refund
+Osysharp.Payments.Swish.SwishRefundBody -> Osysharp.Payments.Swish.SwishClient.RefundBody

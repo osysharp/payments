@@ -33,7 +33,7 @@ with `clientCert`, and the platform presents it on the package's calls.
 app Shop {
   model "**/*.osy";
   use Osysharp.Payments@0;
-  use Osysharp.Payments.Swish@0 {
+  use Osysharp.Payments.Swish@1 {
     egress     "cpc.getswish.net";        // Swish
     egress     "mss.cpc.getswish.net";    // the Merchant Swish Simulator, while you build
     egress     "mpc.getswish.net";        // Swish's QR generator (public, no certificate)
@@ -103,8 +103,8 @@ counter payment is refunded like any other Swish payment.
 |---|---|
 | `SwishPayments` | the `Osysharp.Payments` provider: start, check, callback, refund, cancel, and the page helpers `QrCode`, `AppLink`, `Again` |
 | `SwishClient` | the Commerce API: payment requests v2 (create, read, cancel), refunds v2 (create, read), the QR generator |
-| `SwishWire` | the request and response shapes, each field under its Swish name |
-| `SwishAmount` · `SwishMessage` · `SwishReference` · `SwishPhone` · `SwishInstructionId` | Swish's own rules applied before Swish has to refuse: kronor with two decimals, a 50-character message in Swish's alphabet, the reference format, a payer's number with its country code, an id Swish accepts |
+| `SwishClient.PaymentRequestBody` · `HeldPaymentRequest` · `RefundBody` · `Refund` · `Created` · `Error` · `QrRequest` · `PatchOperation` | the request and response shapes, nested in the client, each field under its Swish name; Swish's callback is `SwishPayments.Callback` |
+| `SwishClient.Amount` · `SwishClient.Message` · `SwishClient.Reference` · `SwishClient.PayerNumber` · `SwishClient.InstructionId` | Swish's own rules applied before Swish has to refuse: kronor with two decimals, a 50-character message in Swish's alphabet, the reference format, a payer's number with its country code, an id Swish accepts |
 
 ## Source and tests
 
@@ -129,7 +129,7 @@ using Osysharp.Payments.Swish;
 
 [Test]
 void m_commerce_puts_a_request_under_our_own_id_and_sends_the_customer_to_the_waiting_page_with_its_token() {
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   List<string> urls = [];
   List<string> bodies = [];
   Http.Put.Stub((url, body, headers) => {
@@ -158,11 +158,11 @@ using Osysharp.Payments.Swish;
 
 [Test]
 void an_amount_goes_up_as_kronor_with_two_decimals_computed_from_ore() {
-  Assert.Equal("129.00", SwishAmount(12900));
-  Assert.Equal("0.05", SwishAmount(5));
-  Assert.Equal("1000.10", SwishAmount(100010));
-  Assert.Equal(12900, SwishMinor(129.00m));
-  var refusal = Assert.Throws<ExternalServiceException>(() => SwishAmount(0));
+  Assert.Equal("129.00", SwishClient.Amount(12900));
+  Assert.Equal("0.05", SwishClient.Amount(5));
+  Assert.Equal("1000.10", SwishClient.Amount(100010));
+  Assert.Equal(12900, SwishClient.MinorUnits(129.00m));
+  var refusal = Assert.Throws<ExternalServiceException>(() => SwishClient.Amount(0));
   Assert.Contains("0.01", refusal.Message);
 }
 ```

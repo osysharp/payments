@@ -8,7 +8,7 @@ app SwishKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
 
-  use Osysharp.Payments.Swish@0 {
+  use Osysharp.Payments.Swish@1 {
     // All three hosts the kit declares, as every consumer grants them: production, the simulator this project
     // points at, and the QR generator.
     egress     "cpc.getswish.net";

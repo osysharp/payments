@@ -1,0 +1,16 @@
+namespace Osysharp.Payments.Swish;
+
+/// What one attempt to create a payment request or a refund answered — created, or refused with Swish's own codes.
+///
+/// ⭐ A REFUSAL IS DATA HERE, NOT AN EXCEPTION, because one of them is not a failure at all: `RP09` ("the given
+///    instructionUUID is not available") is what a RETRIED create answers, and the caller must read the request back
+///    rather than give up. Everything else a caller needs a sentence for is in `Errors`.
+public class SwishAttempt {
+  public bool Created = false;
+  public int StatusCode = 0;
+  public SwishClient.Created? Request;
+  public List<SwishClient.Error> Errors = [];
+
+  /// True when Swish refused this instruction id because it has one by that id already — the retry case.
+  public bool IsTaken() { return Errors.Any(e => e.ErrorCode == "RP09"); }
+}

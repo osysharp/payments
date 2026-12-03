@@ -2,21 +2,6 @@ namespace Osysharp.Payments.Swish;
 
 using Osysharp.Http;
 
-/// What one attempt to create a payment request or a refund answered — created, or refused with Swish's own codes.
-///
-/// ⭐ A REFUSAL IS DATA HERE, NOT AN EXCEPTION, because one of them is not a failure at all: `RP09` ("the given
-///    instructionUUID is not available") is what a RETRIED create answers, and the caller must read the request back
-///    rather than give up. Everything else a caller needs a sentence for is in `Errors`.
-public class SwishAttempt {
-  public bool Created = false;
-  public int StatusCode = 0;
-  public SwishCreated? Request;
-  public List<SwishError> Errors = [];
-
-  /// True when Swish refused this instruction id because it has one by that id already — the retry case.
-  public bool IsTaken() { return Errors.Any(e => e.ErrorCode == "RP09"); }
-}
-
 /// The Swish Commerce API — payment requests, refunds and the QR code of a payment request — over MUTUAL TLS.
 ///
 ///   SwishClient Swish() {
@@ -53,13 +38,13 @@ public class SwishClient {
   /// once, so a second PUT with the same one — a retry after a lost answer — is refused `RP09` rather than making a
   /// second request for the customer's money: that is what makes the create idempotent, and the caller reads the
   /// existing request back (`GetPaymentRequest`) to learn how it stands.
-  public SwishAttempt PutPaymentRequest(string instructionId, SwishPaymentRequestBody body) {
+  public SwishAttempt PutPaymentRequest(string instructionId, PaymentRequestBody body) {
     RequireId(instructionId);
     body.PayeeAlias = PayeeAlias;
     var path = "/api/v2/paymentrequests/" + instructionId;
     var r = Http.Put(BaseUrl + path, JsonSerializer.Serialize(body, JsonOptions()), "application/json", new Dictionary<string, string>());
     if (r.StatusCode == 201 || r.StatusCode == 200) {
-      return new SwishAttempt { Created = true, StatusCode = r.StatusCode, Request = new SwishCreated {
+      return new SwishAttempt { Created = true, StatusCode = r.StatusCode, Request = new SwishClient.Created {
         Id = instructionId, Token = HeaderOf(r, "PaymentRequestToken"), Location = HeaderOf(r, "Location") } };
     }
     if (r.StatusCode == 422) { return new SwishAttempt { StatusCode = 422, Errors = ErrorsOf(r) }; }
@@ -68,13 +53,13 @@ public class SwishClient {
 
   /// Read a payment request back — how it stands NOW, as Swish says. `null` when Swish has no request by that id for
   /// this merchant (404).
-  public SwishPaymentRequest? GetPaymentRequest(string id) {
+  public HeldPaymentRequest? GetPaymentRequest(string id) {
     RequireId(id);
     var path = "/api/v1/paymentrequests/" + id;
     var r = Http.Get(BaseUrl + path, new Dictionary<string, string>());
     if (r.StatusCode == 404) { return null; }
     if (!r.IsSuccess) { throw new ExternalServiceException(Failure(path, r)); }
-    return JsonSerializer.Deserialize<SwishPaymentRequest>(r.Body);
+    return JsonSerializer.Deserialize<HeldPaymentRequest>(r.Body);
   }
 
   /// Withdraw a payment request nobody has answered yet. Swish allows it only while it is `CREATED`; anything else
@@ -83,7 +68,7 @@ public class SwishClient {
   public void CancelPaymentRequest(string id) {
     RequireId(id);
     var path = "/api/v1/paymentrequests/" + id;
-    var ops = new List<SwishPatchOperation> { new SwishPatchOperation() };
+    var ops = new List<PatchOperation> { new PatchOperation() };
     var r = Http.Patch(BaseUrl + path, JsonSerializer.Serialize(ops), "application/json-patch+json", new Dictionary<string, string>());
     if (r.IsSuccess) { return; }
     if (r.StatusCode == 422 && ErrorsOf(r).Any(e => e.ErrorCode == "RP07")) { return; }
@@ -93,27 +78,27 @@ public class SwishClient {
   // ── refunds ───────────────────────────────────────────────────────────────────────────────────────────────────
 
   /// Create a refund under an id we choose (`PUT /api/v2/refunds/{instructionUUID}`) — idempotent the same way.
-  public SwishAttempt PutRefund(string instructionId, SwishRefundBody body) {
+  public SwishAttempt PutRefund(string instructionId, RefundBody body) {
     RequireId(instructionId);
     body.PayerAlias = PayeeAlias;
     var path = "/api/v2/refunds/" + instructionId;
     var r = Http.Put(BaseUrl + path, JsonSerializer.Serialize(body, JsonOptions()), "application/json", new Dictionary<string, string>());
     if (r.StatusCode == 201 || r.StatusCode == 200) {
       return new SwishAttempt { Created = true, StatusCode = r.StatusCode,
-                                Request = new SwishCreated { Id = instructionId, Location = HeaderOf(r, "Location") } };
+                                Request = new SwishClient.Created { Id = instructionId, Location = HeaderOf(r, "Location") } };
     }
     if (r.StatusCode == 422) { return new SwishAttempt { StatusCode = 422, Errors = ErrorsOf(r) }; }
     throw new ExternalServiceException(Failure(path, r));
   }
 
   /// Read a refund back. `null` when Swish has none by that id for this merchant.
-  public SwishRefund? GetRefund(string id) {
+  public Refund? GetRefund(string id) {
     RequireId(id);
     var path = "/api/v1/refunds/" + id;
     var r = Http.Get(BaseUrl + path, new Dictionary<string, string>());
     if (r.StatusCode == 404) { return null; }
     if (!r.IsSuccess) { throw new ExternalServiceException(Failure(path, r)); }
-    return JsonSerializer.Deserialize<SwishRefund>(r.Body);
+    return JsonSerializer.Deserialize<Refund>(r.Body);
   }
 
   // ── the QR code ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -128,7 +113,7 @@ public class SwishClient {
     if (token == "") {
       throw new ExternalServiceException("A QR code is drawn from an M-commerce payment request's token. This request has none — it was sent to the payer's phone (E-commerce), which has nothing to scan.");
     }
-    var body = new SwishQrRequest { Token = token, Size = size };
+    var body = new QrRequest { Token = token, Size = size };
     var r = Http.Post(QrUrl, JsonSerializer.Serialize(body), "application/json", new Dictionary<string, string>());
     if (!r.IsSuccess) { throw new ExternalServiceException("Swish's QR generator answered " + Convert.ToString(r.StatusCode) + ": " + r.Body); }
     if (r.Bytes == null) { throw new ExternalServiceException("Swish's QR generator answered with no picture."); }
@@ -142,7 +127,7 @@ public class SwishClient {
   }
 
   void RequireId(string id) {
-    if (!IsSwishId(id)) {
+    if (!IsInstructionId(id)) {
       throw new ExternalServiceException($"'{id}' is not a Swish id — Swish's ids are 32 upper-case hexadecimal digits.");
     }
   }
@@ -159,9 +144,9 @@ public class SwishClient {
     return r.Headers == null ? "" : r.Headers.Where(h => h.Name.ToLower() == lower).Select(h => h.Value).FirstOrDefault() ?? "";
   }
 
-  List<SwishError> ErrorsOf(HttpResponse r) {
+  List<Error> ErrorsOf(HttpResponse r) {
     if (!r.Body.TrimStart().StartsWith("[")) { return []; }
-    return JsonSerializer.Deserialize<List<SwishError>>(r.Body);
+    return JsonSerializer.Deserialize<List<Error>>(r.Body);
   }
 
   /// What went wrong, in Swish's codes, with the ones that point somewhere other than the call spelled out.
@@ -180,58 +165,197 @@ public class SwishClient {
     }
     return "Swish " + path + " answered " + Convert.ToString(r.StatusCode) + ": " + detail;
   }
-}
 
-// ── the rules Swish enforces, applied before Swish has to refuse ────────────────────────────────────────────────
+  // ── the rules Swish enforces, applied before Swish has to refuse ────────────────────────────────────────────────
 
-/// Minor units as Swish writes kronor: 12900 → "129.00". Integer arithmetic throughout — nothing to round.
-public string SwishAmount(long minor) {
-  if (minor <= 0) { throw new ExternalServiceException($"A Swish amount is at least 0.01 kr; this one is {minor} öre."); }
-  var ore = minor % 100;
-  return Convert.ToString(minor / 100) + "." + (ore < 10 ? "0" : "") + Convert.ToString(ore);
-}
-
-/// Kronor as Swish answers them (129.00) back to minor units.
-public long SwishMinor(decimal kronor) { return (long)Math.Round(kronor * 100m, MidpointRounding.AwayFromZero); }
-
-/// What the payer reads in the Swish app, made to fit: at most 50 characters of `a-ö A-Ö 0-9 :;.,?!()"` and spaces.
-/// "Grounds & Grapes — order GG-1041" becomes "Grounds and Grapes, order GG 1041". Swish refuses anything else with
-/// RP02, a code that names the field and not the character.
-public string SwishMessage(string text) {
-  var m = text.Replace("&", " and ").Replace(" — ", ", ").Replace(" – ", ", ").Replace("—", ", ").Replace("–", ", ");
-  m = Regex.Replace(m, "[-_/+*#@]", " ");
-  m = Regex.Replace(m, "[^a-zA-Z0-9åäöÅÄÖéÉüÜ :;.,?!()\"]", "");
-  m = Regex.Replace(m, " +", " ").Trim();
-  if (m.Length > 50) {
-    m = m.Substring(0, 50);
-    var cut = m.LastIndexOf(" ");
-    if (cut > 30) { m = m.Substring(0, cut); }
-    m = m.Trim();
+  /// Minor units as Swish writes kronor: 12900 → "129.00". Integer arithmetic throughout — nothing to round.
+  public static string Amount(long minor) {
+    if (minor <= 0) { throw new ExternalServiceException($"A Swish amount is at least 0.01 kr; this one is {minor} öre."); }
+    var ore = minor % 100;
+    return Convert.ToString(minor / 100) + "." + (ore < 10 ? "0" : "") + Convert.ToString(ore);
   }
-  return m;
-}
 
-/// A merchant reference Swish will take — 1–36 characters of `a-z A-Z 0-9 - _ . + * /` — or a refusal naming it,
-/// because a reference that had to be altered would no longer find its order.
-public string SwishReference(string reference) {
-  if (!Regex.IsMatch(reference, "^[a-zA-Z0-9\\-_.+*/]{1,36}$")) {
-    throw new ExternalServiceException($"Swish takes a payment reference of 1 to 36 letters, digits and - _ . + * /, and '{reference}' is not one. Swish would refuse it (FF08); give the order a reference that is.");
+  /// Kronor as Swish answers them (129.00) back to minor units.
+  public static long MinorUnits(decimal kronor) { return (long)Math.Round(kronor * 100m, MidpointRounding.AwayFromZero); }
+
+  /// What the payer reads in the Swish app, made to fit: at most 50 characters of `a-ö A-Ö 0-9 :;.,?!()"` and spaces.
+  /// "Grounds & Grapes — order GG-1041" becomes "Grounds and Grapes, order GG 1041". Swish refuses anything else with
+  /// RP02, a code that names the field and not the character.
+  public static string Message(string text) {
+    var m = text.Replace("&", " and ").Replace(" — ", ", ").Replace(" – ", ", ").Replace("—", ", ").Replace("–", ", ");
+    m = Regex.Replace(m, "[-_/+*#@]", " ");
+    m = Regex.Replace(m, "[^a-zA-Z0-9åäöÅÄÖéÉüÜ :;.,?!()\"]", "");
+    m = Regex.Replace(m, " +", " ").Trim();
+    if (m.Length > 50) {
+      m = m.Substring(0, 50);
+      var cut = m.LastIndexOf(" ");
+      if (cut > 30) { m = m.Substring(0, cut); }
+      m = m.Trim();
+    }
+    return m;
   }
-  return reference;
+
+  /// A merchant reference Swish will take — 1–36 characters of `a-z A-Z 0-9 - _ . + * /` — or a refusal naming it,
+  /// because a reference that had to be altered would no longer find its order.
+  public static string Reference(string reference) {
+    if (!Regex.IsMatch(reference, "^[a-zA-Z0-9\\-_.+*/]{1,36}$")) {
+      throw new ExternalServiceException($"Swish takes a payment reference of 1 to 36 letters, digits and - _ . + * /, and '{reference}' is not one. Swish would refuse it (FF08); give the order a reference that is.");
+    }
+    return reference;
+  }
+
+  /// A payment request's or refund's id derived from `seed` — the same seed, the same id, so a retried create is the
+  /// SAME request to Swish and cannot become a second one.
+  ///
+  /// ⚑ Swish's ids are RFC 4122 UUIDs of version 1, 3, 4 or 5, in upper case with no hyphens (Integration Guide
+  ///   §5.5.8). This is the first 128 bits of SHA-256 over the seed with the version (4) and variant bits set — the
+  ///   shape of a random UUID, whose bits here happen to be a hash's.
+  public static string InstructionId(string seed) {
+    var h = Crypto.Sha256Hex("osysharp-swish:" + seed).ToUpper();
+    var variant = "89AB".Substring("0123456789ABCDEF".IndexOf(h.Substring(16, 1)) % 4, 1);
+    return h.Substring(0, 12) + "4" + h.Substring(13, 3) + variant + h.Substring(17, 15);
+  }
+
+  /// Is `id` a Swish instruction id — 32 upper-case hex digits? Every path this client builds from an id checks it
+  /// first, so an id arriving from a callback or an address can never steer a request anywhere but where it names.
+  public static bool IsInstructionId(string id) { return Regex.IsMatch(id, "^[0-9A-F]{32}$"); }
+
+  /// A mobile number as Swish reads a payer: digits only, country code first, no leading zero — "070-123 45 67" is
+  /// "46701234567". A number that cannot be one is refused here, by name, rather than by Swish as BE18.
+  public static string PayerNumber(string phone) {
+    var digits = Regex.Replace(phone, "[^0-9+]", "");
+    if (digits.StartsWith("+")) { digits = digits.Substring(1); }
+    else if (digits.StartsWith("00")) { digits = digits.Substring(2); }
+    else if (digits.StartsWith("0")) { digits = "46" + digits.Substring(1); }
+    if (!Regex.IsMatch(digits, "^[1-9][0-9]{7,14}$")) {
+      throw new ExternalServiceException($"'{phone}' is not a mobile number Swish can send a request to. Write it with the country code, like 46701234567 or 070 123 45 67.");
+    }
+    return digits;
+  }
+
+  // The Swish Commerce API on the wire — JSON both ways, camelCase, so each field says its own external name.
+  //
+  // Every shape here is from Getswish AB's "Swish Merchant Integration Guide" (version 2.6, §5.5 API Objects) and the
+  // Commerce API reference at https://developer.swish.nu/api/payment-request/v2 and .../api/refunds.
+
+  /// What `PUT /api/v2/paymentrequests/{instructionUUID}` takes (Integration Guide §5.4.2).
+  ///
+  /// ⚠ THE AMOUNT GOES UP AS TEXT, "129.00" — Swish's own examples send it quoted, and a decimal the serializer wrote
+  ///   as 129.0 or 1.29E2 is the kind of refusal (PA02) that names a field and not the cause. `SwishClient` writes it
+  ///   from minor units, once.
+  public class PaymentRequestBody {
+    /// The app's own reference for what is paid — an order number. 1–36 characters of `a-z A-Z 0-9 - _ . + * /`.
+    [ExternalName("payeePaymentReference")] public string? PayeePaymentReference;
+    /// Where Swish posts the outcome. HTTPS on port 443, or Swish refuses the request (RP03).
+    [ExternalName("callbackUrl")] public string CallbackUrl = "";
+    /// The payer's mobile number, "46701234567" — present for E-COMMERCE (Swish sends the request to that phone), absent
+    /// for M-COMMERCE (Swish answers a token the customer's own device opens).
+    [ExternalName("payerAlias")] public string? PayerAlias;
+    /// The shop's Swish number — "123 118 11 89", written without spaces: "1231181189".
+    [ExternalName("payeeAlias")] public string PayeeAlias = "";
+    [ExternalName("amount")] public string Amount = "";
+    /// Only "SEK" — Swish moves Swedish kronor and nothing else.
+    [ExternalName("currency")] public string Currency = "SEK";
+    /// What the payer reads in the Swish app. At most 50 characters of `a-ö A-Ö 0-9 :;.,?!()"` and spaces — `SwishClient`
+    /// makes a description fit rather than letting Swish refuse it (RP02).
+    [ExternalName("message")] public string? Message;
+  }
+
+  /// A payment request as Swish holds it — what `GET /api/v1/paymentrequests/{id}` answers, and what its callback posts.
+  public class HeldPaymentRequest {
+    /// The payment request's id: the instruction UUID this kit chose when it created it.
+    [ExternalName("id")] public string? Id;
+    [ExternalName("payeePaymentReference")] public string? PayeePaymentReference;
+    /// The BANK's reference for the payment, once it is PAID. ⚠ A refund is made against THIS, not against `Id`.
+    [ExternalName("paymentReference")] public string? PaymentReference;
+    [ExternalName("callbackUrl")] public string? CallbackUrl;
+    [ExternalName("payerAlias")] public string? PayerAlias;
+    [ExternalName("payeeAlias")] public string? PayeeAlias;
+    /// Kronor, as a number — 129.00.
+    [ExternalName("amount")] public decimal Amount = 0;
+    [ExternalName("currency")] public string? Currency;
+    [ExternalName("message")] public string? Message;
+    /// `CREATED` (waiting for the payer) · `PAID` · `DECLINED` (the payer said no) · `ERROR` (timed out, blocked, the bank
+    /// refused — see `ErrorCode`) · `CANCELLED` (the merchant or the payer withdrew it).
+    [ExternalName("status")] public string? Status;
+    [ExternalName("dateCreated")] public string? DateCreated;
+    [ExternalName("datePaid")] public string? DatePaid;
+    [ExternalName("errorCode")] public string? ErrorCode;
+    [ExternalName("errorMessage")] public string? ErrorMessage;
+    [ExternalName("additionalInformation")] public string? AdditionalInformation;
+  }
+
+  /// What `PUT /api/v2/refunds/{instructionUUID}` takes (Integration Guide §5.4.6).
+  public class RefundBody {
+    /// The BANK's reference of the payment given back — `HeldPaymentRequest.PaymentReference`, not its id.
+    [ExternalName("originalPaymentReference")] public string OriginalPaymentReference = "";
+    [ExternalName("callbackUrl")] public string CallbackUrl = "";
+    /// ⚠ THE SHOP'S Swish number. On a refund the merchant is the PAYER — the naming is Swish's, and it is the field a
+    ///   first integration fills with the customer's phone (RF03).
+    [ExternalName("payerAlias")] public string PayerAlias = "";
+    [ExternalName("amount")] public string Amount = "";
+    [ExternalName("currency")] public string Currency = "SEK";
+    [ExternalName("message")] public string? Message;
+    /// The merchant's own reference for the refund, 1–35 characters. This kit writes the ORIGINAL payment request's id
+    /// here, so a refund Swish reports on later names the payment it belongs to.
+    [ExternalName("payerPaymentReference")] public string? PayerPaymentReference;
+  }
+
+  /// A refund as Swish holds it — what `GET /api/v1/refunds/{id}` answers, and what its callback posts.
+  public class Refund {
+    [ExternalName("id")] public string? Id;
+    [ExternalName("payerPaymentReference")] public string? PayerPaymentReference;
+    [ExternalName("originalPaymentReference")] public string? OriginalPaymentReference;
+    [ExternalName("paymentReference")] public string? PaymentReference;
+    [ExternalName("callbackUrl")] public string? CallbackUrl;
+    [ExternalName("payerAlias")] public string? PayerAlias;
+    [ExternalName("payeeAlias")] public string? PayeeAlias;
+    [ExternalName("amount")] public decimal Amount = 0;
+    [ExternalName("currency")] public string? Currency;
+    [ExternalName("message")] public string? Message;
+    /// `CREATED`/`VALIDATED` (under way) · `DEBITED` (taken from the shop's account, not yet with the customer) · `PAID` ·
+    /// `ERROR`. ⚠ `DEBITED` IS NOT DONE: the receiving bank can still refuse, and the money then comes back to the shop
+    ///   with a late `ERROR` (Integration Guide §3.3.2) — so only `PAID` settles a refund here.
+    [ExternalName("status")] public string? Status;
+    [ExternalName("errorCode")] public string? ErrorCode;
+    [ExternalName("errorMessage")] public string? ErrorMessage;
+    [ExternalName("additionalInformation")] public string? AdditionalInformation;
+  }
+
+  /// One of the errors a 422 answers — Swish sends a LIST, so a request with two bad fields names both.
+  public class Error {
+    [ExternalName("errorCode")] public string? ErrorCode;
+    [ExternalName("errorMessage")] public string? ErrorMessage;
+    [ExternalName("additionalInformation")] public string? AdditionalInformation;
+  }
+
+  /// `PATCH /api/v1/paymentrequests/{id}` takes a list of these: `[{ "op": "replace", "path": "/status", "value": "cancelled" }]`.
+  public class PatchOperation {
+    [ExternalName("op")] public string Op = "replace";
+    [ExternalName("path")] public string Path = "/status";
+    [ExternalName("value")] public string Value = "cancelled";
+  }
+
+  /// What the QR generator takes (`POST https://mpc.getswish.net/qrg-swish/api/v1/commerce`) — the token of an
+  /// M-commerce payment request, drawn as a code the Swish app scans.
+  public class QrRequest {
+    [ExternalName("token")] public string Token = "";
+    /// `png`, `svg` or `jpg`.
+    [ExternalName("format")] public string Format = "png";
+    /// Pixels on a side; 300 is Swish's own smallest recommendation for a screen.
+    [ExternalName("size")] public long Size = 300;
+    [ExternalName("border")] public long Border = 0;
+    [ExternalName("transparent")] public bool Transparent = true;
+  }
+
+  /// What creating a payment request answered: its id (ours), and — for M-commerce — the token the customer's device
+  /// opens Swish with, or a QR code is drawn from.
+  public class Created {
+    public string Id = "";
+    /// Empty for E-commerce: the request went to the payer's phone, and there is nothing to open.
+    public string Token = "";
+    /// Where Swish says the request can be read back.
+    public string Location = "";
+  }
 }
 
-/// A payment request's or refund's id derived from `seed` — the same seed, the same id, so a retried create is the
-/// SAME request to Swish and cannot become a second one.
-///
-/// ⚑ Swish's ids are RFC 4122 UUIDs of version 1, 3, 4 or 5, in upper case with no hyphens (Integration Guide
-///   §5.5.8). This is the first 128 bits of SHA-256 over the seed with the version (4) and variant bits set — the
-///   shape of a random UUID, whose bits here happen to be a hash's.
-public string SwishInstructionId(string seed) {
-  var h = Crypto.Sha256Hex("osysharp-swish:" + seed).ToUpper();
-  var variant = "89AB".Substring("0123456789ABCDEF".IndexOf(h.Substring(16, 1)) % 4, 1);
-  return h.Substring(0, 12) + "4" + h.Substring(13, 3) + variant + h.Substring(17, 15);
-}
-
-/// Is `id` a Swish instruction id — 32 upper-case hex digits? Every path this client builds from an id checks it
-/// first, so an id arriving from a callback or an address can never steer a request anywhere but where it names.
-public bool IsSwishId(string id) { return Regex.IsMatch(id, "^[0-9A-F]{32}$"); }

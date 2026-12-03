@@ -7,7 +7,7 @@ using Osysharp.Payments;
 ///
 ///     new SwishPayments { SwishNumber = "1231181189", CertificateSet = Security.IsSecretSet("SwishCert") }
 ///
-/// and grant the package its hosts and its certificate: `use Osysharp.Payments.Swish@0 { egress "cpc.getswish.net";
+/// and grant the package its hosts and its certificate: `use Osysharp.Payments.Swish@1 { egress "cpc.getswish.net";
 /// egress "mss.cpc.getswish.net"; egress "mpc.getswish.net"; clientCert "SwishCert"; }`.
 ///
 /// ⭐ TWO WAYS TO START, one request shape. With `PaymentRequest.CustomerPhone` Swish sends the request to that phone
@@ -77,11 +77,11 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
   public PaymentStart Start(PaymentRequest request) {
     var refusal = CurrencyRefusal(request.Currency, request.Country ?? "", "SEK");
     if (refusal != "") { throw new ExternalServiceException(refusal); }
-    var reference = SwishReference(request.Reference);
-    var phone = request.CustomerPhone == null || request.CustomerPhone!.Trim() == "" ? null : SwishPhone(request.CustomerPhone!);
-    var body = new SwishPaymentRequestBody {
+    var reference = SwishClient.Reference(request.Reference);
+    var phone = request.CustomerPhone == null || request.CustomerPhone!.Trim() == "" ? null : SwishClient.PayerNumber(request.CustomerPhone!);
+    var body = new SwishClient.PaymentRequestBody {
       PayeePaymentReference = reference, CallbackUrl = request.EventsUrl, PayerAlias = phone,
-      Amount = SwishAmount(request.Amount), Message = SwishMessage(request.Description),
+      Amount = SwishClient.Amount(request.Amount), Message = SwishClient.Message(request.Description),
     };
     var seed = request.IdempotencyKey == "" ? "payment:" + reference : request.IdempotencyKey;
     return Open(seed, body, request.Amount, request.ReturnUrl);
@@ -98,14 +98,14 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
     if (old.Status == "PAID") { return new PaymentStart { RedirectUrl = returnUrl.Replace("{token}", id), ProviderRef = id }; }
     // Still waiting: withdrawn first, so the customer never has two requests for one order open at once.
     if (old.Status == "CREATED") { client.CancelPaymentRequest(id); }
-    var body = new SwishPaymentRequestBody {
+    var body = new SwishClient.PaymentRequestBody {
       PayeePaymentReference = old.PayeePaymentReference, CallbackUrl = old.CallbackUrl ?? "", PayerAlias = old.PayerAlias,
-      Amount = SwishAmount(SwishMinor(old.Amount)), Message = old.Message,
+      Amount = SwishClient.Amount(SwishClient.MinorUnits(old.Amount)), Message = old.Message,
     };
-    return Open("again:" + id, body, SwishMinor(old.Amount), returnUrl);
+    return Open("again:" + id, body, SwishClient.MinorUnits(old.Amount), returnUrl);
   }
 
-  PaymentStart Open(string seed, SwishPaymentRequestBody body, long amount, string returnUrl) {
+  PaymentStart Open(string seed, SwishClient.PaymentRequestBody body, long amount, string returnUrl) {
     var opened = OpenRequest(seed, body, amount);
     if (opened.Paid) { return new PaymentStart { RedirectUrl = returnUrl.Replace("{token}", opened.Id), ProviderRef = opened.Id }; }
     return Waiting(body.PayeePaymentReference ?? "", opened.Id, opened.Token, returnUrl);
@@ -113,23 +113,23 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
 
   /// The payment request a start stands on — made, or one Swish already holds under the seed's id and still for this
   /// reference and amount (see `Start` for why an id Swish has is read back). Shared by the web's start and the counter's.
-  SwishOpened OpenRequest(string seed, SwishPaymentRequestBody body, long amount) {
+  Opened OpenRequest(string seed, SwishClient.PaymentRequestBody body, long amount) {
     var client = Client();
     var reference = body.PayeePaymentReference ?? "";
     for (var n = 1; n <= Attempts; n = n + 1) {
-      var id = SwishInstructionId(seed + "#" + Convert.ToString(n));
+      var id = SwishClient.InstructionId(seed + "#" + Convert.ToString(n));
       var attempt = client.PutPaymentRequest(id, body);
-      if (attempt.Created) { return new SwishOpened { Id = id, Token = attempt.Request!.Token }; }
+      if (attempt.Created) { return new Opened { Id = id, Token = attempt.Request!.Token }; }
       if (!attempt.IsTaken()) { throw new ExternalServiceException(Refusal(attempt.Errors)); }
 
       // Ours already: ask how it stands.
       var existing = client.GetPaymentRequest(id);
-      if (existing == null || existing.PayeePaymentReference != reference || SwishMinor(existing.Amount) != amount) { continue; }
-      if (existing.Status == "PAID") { return new SwishOpened { Id = id, Paid = true }; }
+      if (existing == null || existing.PayeePaymentReference != reference || SwishClient.MinorUnits(existing.Amount) != amount) { continue; }
+      if (existing.Status == "PAID") { return new Opened { Id = id, Paid = true }; }
       if (existing.Status == "CREATED") {
         // Still on the payer's phone: wait for it. An M-commerce request's token was in the lost answer, so it is
         // withdrawn and the next id takes its place.
-        if (body.PayerAlias != null) { return new SwishOpened { Id = id }; }
+        if (body.PayerAlias != null) { return new Opened { Id = id }; }
         client.CancelPaymentRequest(id);
       }
     }
@@ -150,21 +150,21 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
   /// How the payment request `token` stands, as SWISH says — the return page and the waiting page both ask here. It
   /// answers Paid only for a request made to THIS shop's number, for THIS reference and THIS amount in kronor.
   public PaymentCheck Check(string reference, long amount, string token) {
-    if (!IsSwishId(token)) { return new PaymentCheck { Message = "The payment was not completed." }; }
+    if (!SwishClient.IsInstructionId(token)) { return new PaymentCheck { Message = "The payment was not completed." }; }
     // SECURITY-INVARIANT(swish-status-is-asked-not-told): what settles a Swish payment is Swish's own answer to a GET made
     // over the shop's certificate — never an address, a page or a callback body, none of which is signed. The request
     // must be to this shop's number, for this reference and amount, in kronor. Guarded by provider.test.osy
     // a_forged_callback_saying_PAID_is_asked_about_and_settles_nothing and a_paid_request_for_another_order_or_amount_is_not_this_payment.
     var pr = Client().GetPaymentRequest(token);
     if (pr == null) { return new PaymentCheck { Message = "Swish has no record of that payment." }; }
-    if (pr.PayeeAlias != SwishNumber || pr.PayeePaymentReference != reference || SwishMinor(pr.Amount) != amount
+    if (pr.PayeeAlias != SwishNumber || pr.PayeePaymentReference != reference || SwishClient.MinorUnits(pr.Amount) != amount
         || (pr.Currency ?? "") != "SEK") {
       return new PaymentCheck { Message = "That Swish payment is not for this order." };
     }
     return CheckOf(pr, token);
   }
 
-  PaymentCheck CheckOf(SwishPaymentRequest pr, string id) {
+  PaymentCheck CheckOf(SwishClient.HeldPaymentRequest pr, string id) {
     var status = pr.Status ?? "";
     if (status == "PAID") { return new PaymentCheck { State = PaymentState.Paid, ProviderRef = id }; }
     if (status == "CREATED") {
@@ -191,7 +191,7 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
   }
 
   /// What to say when Swish refuses to create a request — a 422's codes, the ones a caller can act on spelled out.
-  string Refusal(List<SwishError> errors) {
+  string Refusal(List<SwishClient.Error> errors) {
     List<string> said = [];
     foreach (var e in errors) {
       var code = e.ErrorCode ?? "";
@@ -228,10 +228,10 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
   public CounterPaymentStart StartAtCounter(PaymentRequest request) {
     var refusal = CurrencyRefusal(request.Currency, "", "SEK");
     if (refusal != "") { throw new ExternalServiceException(refusal); }
-    var reference = SwishReference(request.Reference);
-    var body = new SwishPaymentRequestBody {
+    var reference = SwishClient.Reference(request.Reference);
+    var body = new SwishClient.PaymentRequestBody {
       PayeePaymentReference = reference, CallbackUrl = request.EventsUrl, PayerAlias = null,
-      Amount = SwishAmount(request.Amount), Message = SwishMessage(request.Description),
+      Amount = SwishClient.Amount(request.Amount), Message = SwishClient.Message(request.Description),
     };
     var seed = request.IdempotencyKey == "" ? "counter:" + reference : request.IdempotencyKey;
     var opened = OpenRequest(seed, body, request.Amount);
@@ -253,7 +253,7 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
 
   /// Withdraw a payment request the customer has not answered. One already settled is left as it is.
   public void Cancel(string providerRef) {
-    if (IsSwishId(providerRef)) { Client().CancelPaymentRequest(providerRef); }
+    if (SwishClient.IsInstructionId(providerRef)) { Client().CancelPaymentRequest(providerRef); }
   }
 
   /// Give money back from a PAID payment request (`providerRef`, its id). `amount` 0 is all of it. The refund's id is
@@ -261,18 +261,18 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
   /// usually still under way; the refund's callback, asked about like a payment's, settles it.
   public PaymentRefund Refund(string providerRef, long amount, string reason, string idempotencyKey) {
     var client = Client();
-    var pr = IsSwishId(providerRef) ? client.GetPaymentRequest(providerRef) : null;
+    var pr = SwishClient.IsInstructionId(providerRef) ? client.GetPaymentRequest(providerRef) : null;
     if (pr == null || pr.PayeeAlias != SwishNumber) { throw new ExternalServiceException($"Swish has no payment {providerRef} for this shop to refund."); }
     if (pr.Status != "PAID" || (pr.PaymentReference ?? "") == "") {
       throw new ExternalServiceException($"Swish payment {providerRef} is {(pr.Status ?? "unknown").ToLower()}, not paid, so there is nothing to give back.");
     }
-    var minor = amount == 0 ? SwishMinor(pr.Amount) : amount;
+    var minor = amount == 0 ? SwishClient.MinorUnits(pr.Amount) : amount;
     var callback = (pr.CallbackUrl ?? "") != "" ? pr.CallbackUrl! : RefundCallbackUrl;
-    var body = new SwishRefundBody {
-      OriginalPaymentReference = pr.PaymentReference!, CallbackUrl = callback, Amount = SwishAmount(minor),
-      Message = SwishMessage(reason == "" ? "Refund" : reason), PayerPaymentReference = providerRef,
+    var body = new SwishClient.RefundBody {
+      OriginalPaymentReference = pr.PaymentReference!, CallbackUrl = callback, Amount = SwishClient.Amount(minor),
+      Message = SwishClient.Message(reason == "" ? "Refund" : reason), PayerPaymentReference = providerRef,
     };
-    var id = SwishInstructionId("refund:" + (idempotencyKey == "" ? providerRef + ":" + Convert.ToString(minor) : idempotencyKey));
+    var id = SwishClient.InstructionId("refund:" + (idempotencyKey == "" ? providerRef + ":" + Convert.ToString(minor) : idempotencyKey));
     var attempt = client.PutRefund(id, body);
     if (!attempt.Created && !attempt.IsTaken()) {
       var said = string.Join(" ", attempt.Errors.Select(e => (e.ErrorCode ?? "") + ": " + (e.ErrorMessage ?? "")));
@@ -299,16 +299,16 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
   /// payment request or refund is read back from Swish over the shop's certificate, and the event carries what SWISH
   /// says. An id Swish does not know for this shop is a request Swish did not send, and is refused.
   public List<PaymentEvent> HandleEvent(string body, Dictionary<string, string> headers) {
-    var said = JsonSerializer.Deserialize<SwishCallback>(body);
+    var said = JsonSerializer.Deserialize<Callback>(body);
     var id = said.Id ?? "";
-    if (!IsSwishId(id)) { throw new ValidationException("That is not a Swish callback: it names no payment request or refund."); }
+    if (!SwishClient.IsInstructionId(id)) { throw new ValidationException("That is not a Swish callback: it names no payment request or refund."); }
     var client = Client();
     if (said.OriginalPaymentReference != null) {
       var refund = client.GetRefund(id);
       if (refund == null || refund.PayerAlias != SwishNumber) { throw new ValidationException($"Swish has no refund {id} for this shop."); }
       return [new PaymentEvent {
         Kind = PaymentEventKind.Refund, ProviderRef = refund.PayerPaymentReference ?? "", RefundRef = id,
-        RefundState = RefundStateOf(refund.Status ?? ""), Amount = SwishMinor(refund.Amount),
+        RefundState = RefundStateOf(refund.Status ?? ""), Amount = SwishClient.MinorUnits(refund.Amount),
       }];
     }
     var pr = client.GetPaymentRequest(id);
@@ -316,7 +316,7 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
     var check = CheckOf(pr, id);
     return [new PaymentEvent {
       Kind = check.State == PaymentState.Paid && (pr.Currency ?? "") == "SEK" ? PaymentEventKind.Paid : PaymentEventKind.Other,
-      Reference = pr.PayeePaymentReference ?? "", ProviderRef = id, State = check.State, Amount = SwishMinor(pr.Amount),
+      Reference = pr.PayeePaymentReference ?? "", ProviderRef = id, State = check.State, Amount = SwishClient.MinorUnits(pr.Amount),
     }];
   }
 
@@ -328,25 +328,21 @@ public class SwishPayments : IPaymentProvider, ICounterPayment {
 
   /// A Swish payment reaches the shop's bank account directly and at once — there are no payouts.
   public List<Payout> Payouts(DateTime from, DateTime to) { return []; }
-}
 
-/// A mobile number as Swish reads a payer: digits only, country code first, no leading zero — "070-123 45 67" is
-/// "46701234567". A number that cannot be one is refused here, by name, rather than by Swish as BE18.
-public string SwishPhone(string phone) {
-  var digits = Regex.Replace(phone, "[^0-9+]", "");
-  if (digits.StartsWith("+")) { digits = digits.Substring(1); }
-  else if (digits.StartsWith("00")) { digits = digits.Substring(2); }
-  else if (digits.StartsWith("0")) { digits = "46" + digits.Substring(1); }
-  if (!Regex.IsMatch(digits, "^[1-9][0-9]{7,14}$")) {
-    throw new ExternalServiceException($"'{phone}' is not a mobile number Swish can send a request to. Write it with the country code, like 46701234567 or 070 123 45 67.");
+  /// A payment request a start stands on: its id, and the M-commerce token Swish answered ("" when there is none — a
+  /// request on the payer's phone, or one already paid).
+  internal class Opened {
+    public string Id = "";
+    public string Token = "";
+    public bool Paid = false;
   }
-  return digits;
+
+  /// A callback's body, read only far enough to know WHAT to ask Swish about. ⛔ Nothing else in it is believed: the
+  /// callback is unsigned, so the kit reads the payment request or refund back from Swish itself and acts on that.
+  public class Callback {
+    [ExternalName("id")] public string? Id;
+    /// Present on a refund's callback and on nothing else — how the two are told apart.
+    [ExternalName("originalPaymentReference")] public string? OriginalPaymentReference;
+  }
 }
 
-/// A payment request a start stands on: its id, and the M-commerce token Swish answered ("" when there is none — a
-/// request on the payer's phone, or one already paid).
-class SwishOpened {
-  public string Id = "";
-  public string Token = "";
-  public bool Paid = false;
-}

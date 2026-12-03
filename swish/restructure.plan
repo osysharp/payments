@@ -1,0 +1,100 @@
+# restructure.plan — Osysharp.Payments.Swish
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 20 declarations: 17 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 3 stay.
+# names: 17 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/grounds-and-grapes  app
+
+## docs — 1 page read, 2 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Payments.Swish.osy:142: SwishAmount
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Payments.Swish.osy:143: SwishAmount
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Payments.Swish.osy:148: SwishPhone
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Payments.Swish.osy:149: SwishPhone
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Payments.Swish.osy:154: SwishReference
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Payments.Swish.osy:155: SwishReference
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Payments.Swish.osy:142: SwishAmount
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Payments.Swish.osy:143: SwishAmount
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Payments.Swish.osy:148: SwishPhone
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Payments.Swish.osy:149: SwishPhone
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Payments.Swish.osy:154: SwishReference
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Payments.Swish.osy:155: SwishReference
+
+## homes — name, kind, home, as; why; how many references name it
+IsSwishId                function  -> SwishClient         static              # pinned · 9 references in 4 files
+SwishAmount              function  -> SwishClient         static              # pinned · 8 references in 2 files
+SwishCallback            class     -> SwishPayments       nested class        # its users · 1 reference in 1 file
+SwishCreated             class     -> SwishClient         nested class        # pinned · 3 references in 1 file
+SwishError               class     -> SwishClient         nested class        # pinned · 4 references in 2 files
+SwishInstructionId       function  -> SwishClient         static              # pinned · 27 references in 3 files
+SwishMessage             function  -> SwishClient         static              # pinned · 5 references in 2 files
+SwishMinor               function  -> SwishClient         static              # pinned · 8 references in 2 files
+SwishOpened              class     -> SwishPayments       nested class        # its one caller · 4 references in 1 file
+SwishPatchOperation      class     -> SwishClient         nested class        # its users · 2 references in 1 file
+SwishPaymentRequest      class     -> SwishClient         nested class        # pinned · 3 references in 2 files
+SwishPaymentRequestBody  class     -> SwishClient         nested class        # pinned · 7 references in 3 files
+SwishPhone               function  -> SwishClient         static              # pinned · 5 references in 2 files
+SwishQrRequest           class     -> SwishClient         nested class        # its users · 1 reference in 1 file
+SwishReference           function  -> SwishClient         static              # pinned · 4 references in 2 files
+SwishRefund              class     -> SwishClient         nested class        # its users · 2 references in 1 file
+SwishRefundBody          class     -> SwishClient         nested class        # pinned · 2 references in 2 files
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+SwishAttempt             class     -> model/SwishAttempt.osy  # from model/SwishClient.osy
+
+## stays
+SwishAttempt             class     # a class with behaviour stays its own type
+SwishClient              class     # a class with behaviour stays its own type
+SwishPayments            class     # a class with behaviour stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## pins
+pin IsSwishId -> SwishClient
+pin SwishAmount -> SwishClient
+pin SwishCreated -> SwishClient
+pin SwishError -> SwishClient
+pin SwishInstructionId -> SwishClient
+pin SwishMessage -> SwishClient
+pin SwishMinor -> SwishClient
+pin SwishPaymentRequest -> SwishClient
+pin SwishPaymentRequestBody -> SwishClient
+pin SwishPhone -> SwishClient
+pin SwishReference -> SwishClient
+pin SwishRefundBody -> SwishClient
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+IsSwishId                SwishClient.IsSwishId                SwishClient.IsInstructionId          # yours
+SwishAmount              SwishClient.SwishAmount              SwishClient.Amount                   # needs a name: one word (candidate `Amount`); yours
+SwishCallback            SwishPayments.SwishCallback          SwishPayments.Callback               # needs a name: one word (candidate `Callback`); yours
+SwishCreated             SwishClient.SwishCreated             SwishClient.Created                  # needs a name: one word (candidate `Created`); yours
+SwishError               SwishClient.SwishError               SwishClient.Error                    # needs a name: one word (candidate `Error`); yours
+SwishInstructionId       SwishClient.InstructionId            SwishClient.InstructionId
+SwishMessage             SwishClient.SwishMessage             SwishClient.Message                  # needs a name: one word (candidate `Message`); yours
+SwishMinor               SwishClient.SwishMinor               SwishClient.MinorUnits               # needs a name: one word (candidate `Minor`); yours
+SwishOpened              SwishPayments.SwishOpened            SwishPayments.Opened                 # needs a name: one word (candidate `Opened`); yours
+SwishPatchOperation      SwishClient.PatchOperation           SwishClient.PatchOperation
+SwishPaymentRequest      SwishClient.PaymentRequest           SwishClient.HeldPaymentRequest       # yours
+SwishPaymentRequestBody  SwishClient.PaymentRequestBody       SwishClient.PaymentRequestBody
+SwishPhone               SwishClient.SwishPhone               SwishClient.PayerNumber              # needs a name: one word (candidate `Phone`); yours
+SwishQrRequest           SwishClient.QrRequest                SwishClient.QrRequest
+SwishReference           SwishClient.SwishReference           SwishClient.Reference                # needs a name: one word (candidate `Reference`); yours
+SwishRefund              SwishClient.SwishRefund              SwishClient.Refund                   # needs a name: one word (candidate `Refund`); yours
+SwishRefundBody          SwishClient.RefundBody               SwishClient.RefundBody

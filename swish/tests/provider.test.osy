@@ -8,7 +8,7 @@ using Osysharp.Payments.Swish;
 
 [Test]
 void m_commerce_puts_a_request_under_our_own_id_and_sends_the_customer_to_the_waiting_page_with_its_token() {
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   List<string> urls = [];
   List<string> bodies = [];
   Http.Put.Stub((url, body, headers) => {
@@ -44,7 +44,7 @@ void e_commerce_sends_the_request_to_the_payers_phone_and_the_page_waits_on_it()
 void a_retried_start_is_the_same_request_to_swish_and_never_a_second() {
   // E-commerce: the first answer was lost. The retry's PUT is refused RP09 — Swish has that id — and the request,
   // read back and still waiting on the payer's phone, is waited on again. One request, one id.
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   List<string> put = [];
   Http.Put.Stub((url, body, headers) => { put.Add(url); return put.Count == 1 ? Created(url, "") : Refused("RP09", "The given instructionUUID is not available"); });
   Http.Get.Stub((url, headers) => Request(id, "GG-1043", "129.00", "CREATED"));
@@ -59,8 +59,8 @@ void a_retried_start_is_the_same_request_to_swish_and_never_a_second() {
 
 [Test]
 void a_retried_m_commerce_start_withdraws_the_request_whose_token_was_lost_and_opens_the_next() {
-  var first = SwishInstructionId("o-1#1");
-  var second = SwishInstructionId("o-1#2");
+  var first = SwishClient.InstructionId("o-1#1");
+  var second = SwishClient.InstructionId("o-1#2");
   List<string> patched = [];
   Http.Put.Stub((url, body, headers) => url.EndsWith(first) ? Refused("RP09", "The given instructionUUID is not available") : Created(url, "tok456"));
   Http.Get.Stub((url, headers) => Request(first, "GG-1044", "129.00", "CREATED"));
@@ -73,7 +73,7 @@ void a_retried_m_commerce_start_withdraws_the_request_whose_token_was_lost_and_o
 
 [Test]
 void a_start_that_finds_its_request_already_paid_goes_straight_back_to_the_shop() {
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   Http.Put.Stub((url, body, headers) => Refused("RP09", "The given instructionUUID is not available"));
   Http.Get.Stub((url, headers) => Request(id, "GG-1045", "129.00", "PAID"));
   var start = Provider().Start(Order("GG-1045", 12900));
@@ -116,7 +116,7 @@ void swish_is_ready_only_with_a_number_and_a_certificate() {
 [Test]
 void polling_asks_swish_and_answers_each_outcome() {
   // Each answer is its own stub: a stub captures what it reads when it is registered, so the next state is a new one.
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   Http.Get.Stub((url, headers) => Request(id, "GG-1050", "129.00", "CREATED"));
   Assert.Equal(PaymentState.Pending, Provider().Check("GG-1050", 12900, id).State);
   Http.Get.Stub((url, headers) => Request(id, "GG-1050", "129.00", "PAID"));
@@ -137,7 +137,7 @@ void polling_asks_swish_and_answers_each_outcome() {
 
 [Test]
 void a_paid_request_for_another_order_or_amount_or_shop_is_not_this_payment() {
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   Http.Get.Stub((url, headers) => Request(id, "GG-1051", "129.00", "PAID"));
   Assert.Equal(PaymentState.Paid, Provider().Check("GG-1051", 12900, id).State);
   Assert.Equal(PaymentState.NotPaid, Provider().Check("GG-9999", 12900, id).State);       // another order's
@@ -153,7 +153,7 @@ void a_paid_request_for_another_order_or_amount_or_shop_is_not_this_payment() {
 void a_forged_callback_saying_PAID_is_asked_about_and_settles_nothing() {
   // ⛔ THE CALLBACK IS UNSIGNED: anyone can post this body. It names an order and says PAID; Swish, asked, says the
   //    request is still waiting — so nothing is paid.
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   var forged = "{\"id\":\"" + id + "\",\"payeePaymentReference\":\"GG-1052\",\"payeeAlias\":\"1234679304\",\"amount\":129.00,"
              + "\"currency\":\"SEK\",\"status\":\"PAID\",\"paymentReference\":\"FAKE\"}";
   List<string> asked = [];
@@ -167,7 +167,7 @@ void a_forged_callback_saying_PAID_is_asked_about_and_settles_nothing() {
 [Test]
 void a_callback_is_believed_only_as_far_as_swish_confirms_it_and_carries_swishs_figures() {
   // The body claims another order and one öre; Swish's own record is what the event carries.
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   var claim = "{\"id\":\"" + id + "\",\"payeePaymentReference\":\"GG-9999\",\"amount\":0.01,\"status\":\"PAID\"}";
   Http.Get.Stub((url, headers) => Request(id, "GG-1053", "129.00", "PAID"));
   var paid = Provider().HandleEvent(claim, new Dictionary<string, string>())[0];
@@ -179,7 +179,7 @@ void a_callback_is_believed_only_as_far_as_swish_confirms_it_and_carries_swishs_
 
 [Test]
 void a_callback_naming_a_request_swish_does_not_know_for_this_shop_is_refused() {
-  var id = SwishInstructionId("o-1#1");
+  var id = SwishClient.InstructionId("o-1#1");
   Http.Get.Stub((url, headers) => NotFound());
   Assert.Throws<ValidationException>(() => Provider().HandleEvent("{\"id\":\"" + id + "\",\"status\":\"PAID\"}", new Dictionary<string, string>()));
   Http.Get.Stub((url, headers) => Request(id, "GG-1054", "129.00", "PAID", "1239999999"));
@@ -191,8 +191,8 @@ void a_callback_naming_a_request_swish_does_not_know_for_this_shop_is_refused() 
 
 [Test]
 void a_refund_gives_back_from_the_banks_reference_as_the_shop_and_asks_how_it_stands() {
-  var payment = SwishInstructionId("o-1#1");
-  var refund = SwishInstructionId("refund:r-1");
+  var payment = SwishClient.InstructionId("o-1#1");
+  var refund = SwishClient.InstructionId("refund:r-1");
   List<string> urls = [];
   List<string> bodies = [];
   Http.Get.Stub((url, headers) => url.Contains("/refunds/") ? RefundAnswer(refund, payment, "129.00", "DEBITED")
@@ -211,8 +211,8 @@ void a_refund_gives_back_from_the_banks_reference_as_the_shop_and_asks_how_it_st
 
 [Test]
 void a_retried_refund_is_one_refund_and_reads_back_how_it_went() {
-  var payment = SwishInstructionId("o-1#1");
-  var refund = SwishInstructionId("refund:r-2");
+  var payment = SwishClient.InstructionId("o-1#1");
+  var refund = SwishClient.InstructionId("refund:r-2");
   List<string> urls = [];
   Http.Get.Stub((url, headers) => url.Contains("/refunds/") ? RefundAnswer(refund, payment, "50.00", "PAID")
                                                            : Request(payment, "GG-1061", "129.00", "PAID"));
@@ -224,7 +224,7 @@ void a_retried_refund_is_one_refund_and_reads_back_how_it_went() {
 
 [Test]
 void a_refund_of_a_payment_that_was_never_paid_is_refused() {
-  var payment = SwishInstructionId("o-1#1");
+  var payment = SwishClient.InstructionId("o-1#1");
   Http.Get.Stub((url, headers) => Request(payment, "GG-1062", "129.00", "DECLINED"));
   var refusal = Assert.Throws<ExternalServiceException>(() => Provider().Refund(payment, 0, "", "r-3"));
   Assert.Contains("nothing to give back", refusal.Message);
@@ -232,8 +232,8 @@ void a_refund_of_a_payment_that_was_never_paid_is_refused() {
 
 [Test]
 void a_refunds_callback_is_asked_about_too_and_names_the_payment_it_belongs_to() {
-  var payment = SwishInstructionId("o-1#1");
-  var refund = SwishInstructionId("refund:r-4");
+  var payment = SwishClient.InstructionId("o-1#1");
+  var refund = SwishClient.InstructionId("refund:r-4");
   Http.Get.Stub((url, headers) => RefundAnswer(refund, payment, "129.00", "DEBITED"));
   var body = "{\"id\":\"" + refund + "\",\"originalPaymentReference\":\"1E2FC19E5E5E4E18916609B7F8911C12\",\"status\":\"PAID\"}";
   var pending = Provider().HandleEvent(body, new Dictionary<string, string>())[0];
@@ -252,8 +252,8 @@ void a_refunds_callback_is_asked_about_too_and_names_the_payment_it_belongs_to()
 void asking_again_copies_what_swish_holds_for_the_old_request_and_nothing_the_caller_says() {
   // The customer let the request time out. The fresh one asks for exactly what Swish recorded — reference, amount,
   // callback — so nothing on the page can change what is paid, or to whom.
-  var old = SwishInstructionId("o-1#1");
-  var fresh = SwishInstructionId("again:" + old + "#1");
+  var old = SwishClient.InstructionId("o-1#1");
+  var fresh = SwishClient.InstructionId("again:" + old + "#1");
   List<string> bodies = [];
   List<string> urls = [];
   Http.Get.Stub((url, headers) => Request(old, "GG-1070", "129.00", "ERROR", "1234679304", "TM01"));
@@ -267,7 +267,7 @@ void asking_again_copies_what_swish_holds_for_the_old_request_and_nothing_the_ca
 
 [Test]
 void asking_again_for_a_request_already_paid_asks_for_nothing_more() {
-  var old = SwishInstructionId("o-1#1");
+  var old = SwishClient.InstructionId("o-1#1");
   List<string> put = [];
   Http.Get.Stub((url, headers) => Request(old, "GG-1071", "129.00", "PAID"));
   Http.Put.Stub((url, body, headers) => { put.Add(url); return Created(url, "tok"); });
@@ -280,7 +280,7 @@ void asking_again_for_a_request_already_paid_asks_for_nothing_more() {
 
 [Test]
 void at_the_counter_the_customer_scans_swishs_code_and_only_swish_says_it_is_paid() {
-  var id = SwishInstructionId("counter-o-1#1");
+  var id = SwishClient.InstructionId("counter-o-1#1");
   List<string> bodies = [];
   Http.Put.Stub((url, body, headers) => { bodies.Add(body); return Created(url, "tokCounter"); });
   Http.Post.Stub((url, body, headers) => new HttpResponse { StatusCode = 200, Body = "", Bytes = Text.ToBytes("QR-" + (url.Contains("mpc.getswish.net") ? "SWISH" : "?")) });
