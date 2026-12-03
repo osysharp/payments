@@ -190,8 +190,10 @@ public interface IPaymentProvider {
   /// the return address.
   PaymentCheck Check(string reference, long amount, string token);
   /// Take authorised money. Minor units; 0 is all of it.
+  [Effects(Effect.Spends)]
   void Capture(string providerRef, long amount);
   /// Give money back. Minor units; 0 is all of it. `idempotencyKey` makes a retried refund one refund.
+  [Effects(Effect.Spends)]
   PaymentRefund Refund(string providerRef, long amount, string reason, string idempotencyKey);
   /// Release a payment that was authorised and never captured.
   void Cancel(string providerRef);
@@ -201,6 +203,7 @@ public interface IPaymentProvider {
   /// Take `request` from a way to pay kept earlier (`PaymentCheck.SavedMethod`), with the customer not there — a
   /// renewal. Answers `Paid`, `Pending` (the bank is still deciding) or `Failed` with a sentence for the customer
   /// (declined, expired, or the bank wants them to confirm it themselves). Never throws for a refusal.
+  [Effects(Effect.Spends)]
   PaymentCheck ChargeSaved(string savedMethod, PaymentRequest request);
   /// Stop keeping a saved way to pay — the customer removed it.
   void ForgetMethod(string savedMethod);
@@ -244,6 +247,7 @@ public interface ICounterPayment {
   /// "" when it can take `currency` (ISO 4217); otherwise why not — as `IPaymentProvider.CurrencyRefusal`.
   string CounterCurrencyRefusal(string currency);
   /// Begin taking `request` in person. Throws a sentence for the counter when the provider refuses.
+  [Effects(Effect.Spends)]
   CounterPaymentStart StartAtCounter(PaymentRequest request);
   /// How the payment `providerRef` stands, for `reference` and `amount` (minor units): `Paid`, `Pending` while the
   /// customer is still paying, or `Failed` with a sentence for the counter.
