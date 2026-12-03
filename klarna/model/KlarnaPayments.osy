@@ -65,7 +65,7 @@ public class KlarnaPayments : IPaymentProvider {
   /// sentence for the customer, never an exception.
   public PaymentCheck ChargeSaved(string savedMethod, PaymentRequest request) {
     if (savedMethod == "") { return new PaymentCheck { State = PaymentState.Failed, Message = "There is no saved Klarna payment method to charge." }; }
-    KlarnaTokenCharge charge;
+    KlarnaClient.TokenCharge charge;
     try {
       charge = Client(request).ChargeToken(savedMethod, Basket(request), request.Reference,
                                            request.IdempotencyKey == "" ? null : "saved-" + request.IdempotencyKey);
@@ -88,7 +88,7 @@ public class KlarnaPayments : IPaymentProvider {
   }
 
   /// What to tell the customer when Klarna would not place a token order.
-  string RefusalOf(KlarnaTokenCharge charge) {
+  string RefusalOf(KlarnaClient.TokenCharge charge) {
     if (charge.StatusCode == 404) { return "The saved Klarna payment method no longer exists — choose another way to pay."; }
     if (charge.Error?.FraudStatus == "REJECTED" || charge.StatusCode == 403) { return "Klarna declined the payment."; }
     if (charge.StatusCode == 400 || charge.StatusCode == 409) {
@@ -109,7 +109,7 @@ public class KlarnaPayments : IPaymentProvider {
     var klarna = Client(null);
     List<Payout> payouts = [];
     foreach (var p in klarna.Payouts(from, to)) {
-      var totals = p.Totals ?? new KlarnaPayoutTotals();
+      var totals = p.Totals ?? new KlarnaClient.PayoutTotals();
       var payout = new Payout { Id = p.PaymentReference ?? "", Currency = p.CurrencyCode ?? "", Net = totals.SettlementAmount,
                                 Fees = totals.FeeAmount + totals.CommissionAmount - totals.FeeCorrectionAmount,
                                 PaidAt = p.PayoutDate == null ? DateTime.UtcNow : DateTime.Parse(p.PayoutDate) };
@@ -131,14 +131,14 @@ public class KlarnaPayments : IPaymentProvider {
     };
   }
 
-  List<BasketLine> Basket(PaymentRequest request) {
-    List<BasketLine> basket = [];
+  List<KlarnaClient.BasketLine> Basket(PaymentRequest request) {
+    List<KlarnaClient.BasketLine> basket = [];
     foreach (var l in request.Lines) {
-      basket.Add(new BasketLine { Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, TaxRate = l.TaxRate,
+      basket.Add(new KlarnaClient.BasketLine { Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, TaxRate = l.TaxRate,
                                   Type = l.UnitPrice < 0 ? "discount" : null,
                                   Reference = l.Reference });
     }
-    if (basket.Count == 0) { basket.Add(new BasketLine { Name = request.Description, UnitPrice = request.Amount }); }
+    if (basket.Count == 0) { basket.Add(new KlarnaClient.BasketLine { Name = request.Description, UnitPrice = request.Amount }); }
     return basket;
   }
 
@@ -257,7 +257,7 @@ public class KlarnaPayments : IPaymentProvider {
   /// Klarna's hosted-page status callback. ⛔ Unsigned — so the order it names is read back from Klarna, and the
   /// event carries what KLARNA says, not what the body claimed.
   public List<PaymentEvent> HandleEvent(string body, Dictionary<string, string> headers) {
-    var e = JsonSerializer.Deserialize<KlarnaHostedPageEvent>(body);
+    var e = JsonSerializer.Deserialize<HostedPageEvent>(body);
     var orderId = e.Session?.OrderId ?? "";
     if (e.Session?.Status != "COMPLETED" || orderId == "") { return [new PaymentEvent { Kind = PaymentEventKind.Other }]; }
     var theirs = Client(null).GetOrder(orderId);
@@ -268,5 +268,12 @@ public class KlarnaPayments : IPaymentProvider {
       Kind = PaymentEventKind.Paid, Reference = theirs.MerchantReference ?? "", ProviderRef = orderId,
       State = theirs.Status == "AUTHORIZED" ? PaymentState.Authorized : PaymentState.Paid, Amount = theirs.OrderAmount,
     }];
+  }
+
+  /// What Klarna POSTs to `status_update`. ⛔ UNSIGNED: anybody can post this shape. Treat the order id as a claim and
+  /// read the order back with `GetOrder` before acting on it.
+  public class HostedPageEvent {
+    [ExternalName("event_id")] public string? EventId;
+    [ExternalName("session")] public KlarnaClient.HostedPageSession? Session;
   }
 }

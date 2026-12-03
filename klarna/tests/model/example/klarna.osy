@@ -18,8 +18,8 @@ KlarnaClient Klarna() {
 }
 
 /// Your order's lines, priced HERE — never from the page. Amounts are minor units; 2500 is 25% VAT.
-List<BasketLine> Lines(string reference) {
-  return [ new BasketLine { Name = "Order " + reference, Quantity = 1, UnitPrice = 25000, TaxRate = 2500 } ];
+List<KlarnaClient.BasketLine> Lines(string reference) {
+  return [ new KlarnaClient.BasketLine { Name = "Order " + reference, Quantity = 1, UnitPrice = 25000, TaxRate = 2500 } ];
 }
 
 /// 1. Open a session over the basket and answer Klarna's page for the shopper to go to.

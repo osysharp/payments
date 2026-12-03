@@ -23,7 +23,7 @@ and is not your integration.
 // app.osy
 app Shop {
   model "**/*.osy";
-  use Osysharp.Payments.Klarna@0 {
+  use Osysharp.Payments.Klarna@1 {
     egress "api.klarna.com";                 // the kit's declared default
     egress "api.playground.klarna.com";      // …and the one you choose while building
   }
@@ -97,7 +97,7 @@ sum. It is the single most common way a Klarna integration fails, so the kit com
 
 | | |
 |---|---|
-| **`BasketLine` has no `TotalAmount`** | Klarna requires `unit_price × quantity`. A field a caller can get wrong is a field the kit should not offer. |
+| **`KlarnaClient.BasketLine` has no `TotalAmount`** | Klarna requires `unit_price × quantity`. A field a caller can get wrong is a field the kit should not offer. |
 | **`order_amount` is the sum of the lines** | Computed, never accepted from the caller. |
 | **Tax is the PORTION of an inclusive price** | At 25%, the tax inside 25000 is **5000** — `total × rate ÷ (10000 + rate)` — not 6250. Getting it backwards inflates every order by the tax. |
 | **`tax_rate` is hundredths of a percent** | 2500 is 25%. Not a fraction, not a percentage. |
@@ -127,7 +127,7 @@ var page = Klarna().CreateHostedPage(session.SessionId ?? "",
 // send the shopper to page.RedirectUrl
 ```
 
-A sixth argument, `statusUrl`, is where Klarna POSTs a `KlarnaHostedPageEvent` when the session completes. Give one:
+A sixth argument, `statusUrl`, is where Klarna POSTs a `KlarnaPayments.HostedPageEvent` when the session completes. Give one:
 a shopper who pays and then closes the tab never comes back to your success address, and without the callback you
 never hear about that order. The callback is unsigned, so treat it exactly like the success address.
 
@@ -239,7 +239,7 @@ using Osysharp.Payments.Klarna;
 
 [Test]
 void each_LINE_total_is_computed_so_a_caller_cannot_get_it_wrong() {
-    // ⛔ THE FIELD THAT IS NOT ON `BasketLine`. Klarna requires `total_amount = unit_price × quantity`, so a field the
+    // ⛔ THE FIELD THAT IS NOT ON `KlarnaClient.BasketLine`. Klarna requires `total_amount = unit_price × quantity`, so a field the
     //    caller could fill in wrongly is a field the kit should not offer. This asserts the computation, not a
     //    round-trip of something handed in.
     var posted = new List<string>();

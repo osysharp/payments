@@ -1,0 +1,32 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Payments.Klarna.BasketLine -> Osysharp.Payments.Klarna.KlarnaClient.BasketLine
+Osysharp.Payments.Klarna.KlarnaCapture -> Osysharp.Payments.Klarna.KlarnaClient.Captured
+Osysharp.Payments.Klarna.KlarnaCaptureRequest -> Osysharp.Payments.Klarna.KlarnaClient.CaptureRequest
+Osysharp.Payments.Klarna.KlarnaCustomerToken -> Osysharp.Payments.Klarna.KlarnaClient.CustomerToken
+Osysharp.Payments.Klarna.KlarnaCustomerTokenDetails -> Osysharp.Payments.Klarna.KlarnaClient.CustomerTokenDetails
+Osysharp.Payments.Klarna.KlarnaCustomerTokenRequest -> Osysharp.Payments.Klarna.KlarnaClient.CustomerTokenRequest
+Osysharp.Payments.Klarna.KlarnaError -> Osysharp.Payments.Klarna.KlarnaClient.Error
+Osysharp.Payments.Klarna.KlarnaHostedPage -> Osysharp.Payments.Klarna.KlarnaClient.HostedPage
+Osysharp.Payments.Klarna.KlarnaHostedPageEvent -> Osysharp.Payments.Klarna.KlarnaPayments.HostedPageEvent
+Osysharp.Payments.Klarna.KlarnaHostedPageOptions -> Osysharp.Payments.Klarna.KlarnaClient.HostedPageOptions
+Osysharp.Payments.Klarna.KlarnaHostedPageRequest -> Osysharp.Payments.Klarna.KlarnaClient.HostedPageRequest
+Osysharp.Payments.Klarna.KlarnaHostedPageSession -> Osysharp.Payments.Klarna.KlarnaClient.HostedPageSession
+Osysharp.Payments.Klarna.KlarnaMerchantUrls -> Osysharp.Payments.Klarna.KlarnaClient.MerchantUrls
+Osysharp.Payments.Klarna.KlarnaOrder -> Osysharp.Payments.Klarna.KlarnaClient.PlacedOrder
+Osysharp.Payments.Klarna.KlarnaOrderDetails -> Osysharp.Payments.Klarna.KlarnaClient.OrderDetails
+Osysharp.Payments.Klarna.KlarnaOrderLine -> Osysharp.Payments.Klarna.KlarnaClient.OrderLine
+Osysharp.Payments.Klarna.KlarnaPaymentMethod -> Osysharp.Payments.Klarna.KlarnaClient.PaymentMethod
+Osysharp.Payments.Klarna.KlarnaPayout -> Osysharp.Payments.Klarna.KlarnaClient.SettlementPayout
+Osysharp.Payments.Klarna.KlarnaPayoutList -> Osysharp.Payments.Klarna.KlarnaClient.PayoutList
+Osysharp.Payments.Klarna.KlarnaPayoutTotals -> Osysharp.Payments.Klarna.KlarnaClient.PayoutTotals
+Osysharp.Payments.Klarna.KlarnaPurchaseRequest -> Osysharp.Payments.Klarna.KlarnaClient.PurchaseRequest
+Osysharp.Payments.Klarna.KlarnaRefundRequest -> Osysharp.Payments.Klarna.KlarnaClient.RefundRequest
+Osysharp.Payments.Klarna.KlarnaSession -> Osysharp.Payments.Klarna.KlarnaClient.PaymentSession
+Osysharp.Payments.Klarna.KlarnaSettlementTransaction -> Osysharp.Payments.Klarna.KlarnaClient.SettlementTransaction
+Osysharp.Payments.Klarna.KlarnaSettlementTransactionList -> Osysharp.Payments.Klarna.KlarnaClient.SettlementTransactionList
+Osysharp.Payments.Klarna.KlarnaTokenCard -> Osysharp.Payments.Klarna.KlarnaClient.TokenCard
+Osysharp.Payments.Klarna.KlarnaTokenCharge -> Osysharp.Payments.Klarna.KlarnaClient.TokenCharge
+Osysharp.Payments.Klarna.KlarnaTokenDirectDebit -> Osysharp.Payments.Klarna.KlarnaClient.TokenDirectDebit
+Osysharp.Payments.Klarna.KlarnaTokenOrderRequest -> Osysharp.Payments.Klarna.KlarnaClient.TokenOrderRequest
+Osysharp.Payments.Klarna.KlarnaTokenStatusRequest -> Osysharp.Payments.Klarna.KlarnaClient.TokenStatusRequest

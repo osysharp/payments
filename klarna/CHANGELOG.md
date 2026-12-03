@@ -1,0 +1,36 @@
+# Osysharp.Payments.Klarna — changes
+
+## 1.0.0
+- Grouped into classes (`osy restructure`). Calls move:
+  - `BasketLine` → `KlarnaClient.BasketLine` (a class)
+  - `KlarnaCapture` → `KlarnaClient.Captured` (a class)
+  - `KlarnaCaptureRequest` → `KlarnaClient.CaptureRequest` (a class)
+  - `KlarnaCustomerToken` → `KlarnaClient.CustomerToken` (a class)
+  - `KlarnaCustomerTokenDetails` → `KlarnaClient.CustomerTokenDetails` (a class)
+  - `KlarnaCustomerTokenRequest` → `KlarnaClient.CustomerTokenRequest` (a class)
+  - `KlarnaError` → `KlarnaClient.Error` (a class)
+  - `KlarnaHostedPage` → `KlarnaClient.HostedPage` (a class)
+  - `KlarnaHostedPageEvent` → `KlarnaPayments.HostedPageEvent` (a class)
+  - `KlarnaHostedPageOptions` → `KlarnaClient.HostedPageOptions` (a class)
+  - `KlarnaHostedPageRequest` → `KlarnaClient.HostedPageRequest` (a class)
+  - `KlarnaHostedPageSession` → `KlarnaClient.HostedPageSession` (a class)
+  - `KlarnaMerchantUrls` → `KlarnaClient.MerchantUrls` (a class)
+  - `KlarnaOrder` → `KlarnaClient.PlacedOrder` (a class)
+  - `KlarnaOrderDetails` → `KlarnaClient.OrderDetails` (a class)
+  - `KlarnaOrderLine` → `KlarnaClient.OrderLine` (a class)
+  - `KlarnaPaymentMethod` → `KlarnaClient.PaymentMethod` (a class)
+  - `KlarnaPayout` → `KlarnaClient.SettlementPayout` (a class)
+  - `KlarnaPayoutList` → `KlarnaClient.PayoutList` (a class)
+  - `KlarnaPayoutTotals` → `KlarnaClient.PayoutTotals` (a class)
+  - `KlarnaPurchaseRequest` → `KlarnaClient.PurchaseRequest` (a class)
+  - `KlarnaRefundRequest` → `KlarnaClient.RefundRequest` (a class)
+  - `KlarnaSession` → `KlarnaClient.PaymentSession` (a class)
+  - `KlarnaSettlementTransaction` → `KlarnaClient.SettlementTransaction` (a class)
+  - `KlarnaSettlementTransactionList` → `KlarnaClient.SettlementTransactionList` (a class)
+  - `KlarnaTokenCard` → `KlarnaClient.TokenCard` (a class)
+  - `KlarnaTokenCharge` → `KlarnaClient.TokenCharge` (a class)
+  - `KlarnaTokenDirectDebit` → `KlarnaClient.TokenDirectDebit` (a class)
+  - `KlarnaTokenOrderRequest` → `KlarnaClient.TokenOrderRequest` (a class)
+  - `KlarnaTokenStatusRequest` → `KlarnaClient.TokenStatusRequest` (a class)
+- Published tools, actions and actors keep their names: what calls them by name is unchanged.
+- A project moves when it bumps the kit: `use Osysharp.Payments.Klarna@1;`, then the calls above.

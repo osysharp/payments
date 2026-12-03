@@ -1,0 +1,103 @@
+# restructure.plan — Osysharp.Payments.Klarna
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 32 declarations: 30 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 2 stay.
+# names: 29 renamed, 0 need a name, 1 keep theirs.
+
+## dependents — 4 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall         app
+../../Apps/rust-and-chrome            app
+../../Apps/thrift-store/second-round  app
+../shop/tests                         app
+
+## docs — 1 page read, 3 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+BasketLine                       class     -> KlarnaClient        nested class        # pinned · 19 references in 5 files
+KlarnaCapture                    class     -> KlarnaClient        nested class        # its users · 4 references in 2 files
+KlarnaCaptureRequest             class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaCustomerToken              class     -> KlarnaClient        nested class        # its users · 2 references in 1 file
+KlarnaCustomerTokenDetails       class     -> KlarnaClient        nested class        # its users · 2 references in 1 file
+KlarnaCustomerTokenRequest       class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaError                      class     -> KlarnaClient        nested class        # its users · 3 references in 2 files
+KlarnaHostedPage                 class     -> KlarnaClient        nested class        # its users · 2 references in 1 file
+KlarnaHostedPageEvent            class     -> KlarnaPayments      nested class        # its users · 3 references in 3 files
+KlarnaHostedPageOptions          class     -> KlarnaClient        nested class        # its users · 2 references in 2 files
+KlarnaHostedPageRequest          class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaHostedPageSession          class     -> KlarnaClient        nested class        # pinned · 3 references in 2 files
+KlarnaMerchantUrls               class     -> KlarnaClient        nested class        # its users · 3 references in 2 files
+KlarnaOrder                      class     -> KlarnaClient        nested class        # its users · 8 references in 3 files
+KlarnaOrderDetails               class     -> KlarnaClient        nested class        # its users · 2 references in 1 file
+KlarnaOrderLine                  class     -> KlarnaClient        nested class        # its users · 6 references in 2 files
+KlarnaPaymentMethod              class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaPayout                     class     -> KlarnaClient        nested class        # its users · 3 references in 2 files
+KlarnaPayoutList                 class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaPayoutTotals               class     -> KlarnaClient        nested class        # pinned · 2 references in 2 files
+KlarnaPurchaseRequest            class     -> KlarnaClient        nested class        # its users · 3 references in 1 file
+KlarnaRefundRequest              class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaSession                    class     -> KlarnaClient        nested class        # its users · 12 references in 2 files
+KlarnaSettlementTransaction      class     -> KlarnaClient        nested class        # its users · 3 references in 2 files
+KlarnaSettlementTransactionList  class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaTokenCard                  class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaTokenCharge                class     -> KlarnaClient        nested class        # pinned · 5 references in 2 files
+KlarnaTokenDirectDebit           class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaTokenOrderRequest          class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+KlarnaTokenStatusRequest         class     -> KlarnaClient        nested class        # its users · 1 reference in 1 file
+
+## stays
+KlarnaClient                     class     # a class with behaviour stays its own type
+KlarnaPayments                   class     # a class with behaviour stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## pins
+pin BasketLine -> KlarnaClient
+pin KlarnaHostedPageSession -> KlarnaClient
+pin KlarnaPayoutTotals -> KlarnaClient
+pin KlarnaTokenCharge -> KlarnaClient
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+BasketLine                       KlarnaClient.BasketLine                       KlarnaClient.BasketLine
+KlarnaCapture                    KlarnaClient.KlarnaCapture                    KlarnaClient.Captured                         # needs a name: taken by another member (`Capture`); yours
+KlarnaCaptureRequest             KlarnaClient.CaptureRequest                   KlarnaClient.CaptureRequest
+KlarnaCustomerToken              KlarnaClient.CustomerToken                    KlarnaClient.CustomerToken
+KlarnaCustomerTokenDetails       KlarnaClient.CustomerTokenDetails             KlarnaClient.CustomerTokenDetails
+KlarnaCustomerTokenRequest       KlarnaClient.CustomerTokenRequest             KlarnaClient.CustomerTokenRequest
+KlarnaError                      KlarnaClient.KlarnaError                      KlarnaClient.Error                            # needs a name: one word (candidate `Error`); yours
+KlarnaHostedPage                 KlarnaClient.HostedPage                       KlarnaClient.HostedPage
+KlarnaHostedPageEvent            KlarnaPayments.HostedPageEvent                KlarnaPayments.HostedPageEvent
+KlarnaHostedPageOptions          KlarnaClient.HostedPageOptions                KlarnaClient.HostedPageOptions
+KlarnaHostedPageRequest          KlarnaClient.HostedPageRequest                KlarnaClient.HostedPageRequest
+KlarnaHostedPageSession          KlarnaClient.HostedPageSession                KlarnaClient.HostedPageSession
+KlarnaMerchantUrls               KlarnaClient.MerchantUrls                     KlarnaClient.MerchantUrls
+KlarnaOrder                      KlarnaClient.KlarnaOrder                      KlarnaClient.PlacedOrder                      # needs a name: one word (candidate `Order`); yours
+KlarnaOrderDetails               KlarnaClient.OrderDetails                     KlarnaClient.OrderDetails
+KlarnaOrderLine                  KlarnaClient.OrderLine                        KlarnaClient.OrderLine
+KlarnaPaymentMethod              KlarnaClient.PaymentMethod                    KlarnaClient.PaymentMethod
+KlarnaPayout                     KlarnaClient.KlarnaPayout                     KlarnaClient.SettlementPayout                 # needs a name: one word (candidate `Payout`); yours
+KlarnaPayoutList                 KlarnaClient.PayoutList                       KlarnaClient.PayoutList
+KlarnaPayoutTotals               KlarnaClient.PayoutTotals                     KlarnaClient.PayoutTotals
+KlarnaPurchaseRequest            KlarnaClient.PurchaseRequest                  KlarnaClient.PurchaseRequest
+KlarnaRefundRequest              KlarnaClient.RefundRequest                    KlarnaClient.RefundRequest
+KlarnaSession                    KlarnaClient.KlarnaSession                    KlarnaClient.PaymentSession                   # needs a name: one word (candidate `Session`); yours
+KlarnaSettlementTransaction      KlarnaClient.SettlementTransaction            KlarnaClient.SettlementTransaction
+KlarnaSettlementTransactionList  KlarnaClient.SettlementTransactionList        KlarnaClient.SettlementTransactionList
+KlarnaTokenCard                  KlarnaClient.TokenCard                        KlarnaClient.TokenCard
+KlarnaTokenCharge                KlarnaClient.TokenCharge                      KlarnaClient.TokenCharge
+KlarnaTokenDirectDebit           KlarnaClient.TokenDirectDebit                 KlarnaClient.TokenDirectDebit
+KlarnaTokenOrderRequest          KlarnaClient.TokenOrderRequest                KlarnaClient.TokenOrderRequest
+KlarnaTokenStatusRequest         KlarnaClient.TokenStatusRequest               KlarnaClient.TokenStatusRequest

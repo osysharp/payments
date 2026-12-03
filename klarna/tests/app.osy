@@ -7,7 +7,7 @@ app KlarnaKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
 
-  use Osysharp.Payments.Klarna@0 {
+  use Osysharp.Payments.Klarna@1 {
     // The kit's declared default, which every consumer grants…
     egress "api.klarna.com";
     // …and the host THIS app actually uses. Permitted without an "unused grant" warning because the kit declares

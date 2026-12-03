@@ -13,36 +13,36 @@ KlarnaClient Playground() {
   };
 }
 
-List<BasketLine> TwoWidgets() {
+List<KlarnaClient.BasketLine> TwoWidgets() {
   return [
-    new BasketLine { Name = "Widget", Quantity = 2, UnitPrice = 12500, Reference = "SKU-1", TaxRate = 2500 },
-    new BasketLine { Name = "Shipping", Quantity = 1, UnitPrice = 4900, TaxRate = 2500 },
+    new KlarnaClient.BasketLine { Name = "Widget", Quantity = 2, UnitPrice = 12500, Reference = "SKU-1", TaxRate = 2500 },
+    new KlarnaClient.BasketLine { Name = "Shipping", Quantity = 1, UnitPrice = 4900, TaxRate = 2500 },
   ];
 }
 
-KlarnaSession OpenSession() { return Playground().CreateSession(TwoWidgets()); }
-KlarnaSession OpenEmptySession() { return Playground().CreateSession([]); }
-KlarnaSession OpenUntaxedSession() {
-  return Playground().CreateSession([new BasketLine { Name = "Book", Quantity = 3, UnitPrice = 10000 }]);
+KlarnaClient.PaymentSession OpenSession() { return Playground().CreateSession(TwoWidgets()); }
+KlarnaClient.PaymentSession OpenEmptySession() { return Playground().CreateSession([]); }
+KlarnaClient.PaymentSession OpenUntaxedSession() {
+  return Playground().CreateSession([new KlarnaClient.BasketLine { Name = "Book", Quantity = 3, UnitPrice = 10000 }]);
 }
-KlarnaSession OpenNamelessSession() {
-  return Playground().CreateSession([new BasketLine { Name = "", Quantity = 1, UnitPrice = 100 }]);
+KlarnaClient.PaymentSession OpenNamelessSession() {
+  return Playground().CreateSession([new KlarnaClient.BasketLine { Name = "", Quantity = 1, UnitPrice = 100 }]);
 }
-KlarnaSession OpenZeroQuantitySession() {
-  return Playground().CreateSession([new BasketLine { Name = "Widget", Quantity = 0, UnitPrice = 100 }]);
+KlarnaClient.PaymentSession OpenZeroQuantitySession() {
+  return Playground().CreateSession([new KlarnaClient.BasketLine { Name = "Widget", Quantity = 0, UnitPrice = 100 }]);
 }
-KlarnaSession OpenNegativeSession() {
-  return Playground().CreateSession([new BasketLine { Name = "Widget", Quantity = 1, UnitPrice = -100 }]);
+KlarnaClient.PaymentSession OpenNegativeSession() {
+  return Playground().CreateSession([new KlarnaClient.BasketLine { Name = "Widget", Quantity = 1, UnitPrice = -100 }]);
 }
-KlarnaSession OpenMarketlessSession() {
+KlarnaClient.PaymentSession OpenMarketlessSession() {
   return new KlarnaClient { Username = "u", Password = "p" }
-    .CreateSession([new BasketLine { Name = "Widget", Quantity = 1, UnitPrice = 100 }]);
+    .CreateSession([new KlarnaClient.BasketLine { Name = "Widget", Quantity = 1, UnitPrice = 100 }]);
 }
 
-KlarnaOrder PlaceOrder(string token) { return Playground().CreateOrder(token, TwoWidgets()); }
-KlarnaOrder PlaceOrderWithNoToken() { return Playground().CreateOrder("", TwoWidgets()); }
+KlarnaClient.PlacedOrder PlaceOrder(string token) { return Playground().CreateOrder(token, TwoWidgets()); }
+KlarnaClient.PlacedOrder PlaceOrderWithNoToken() { return Playground().CreateOrder("", TwoWidgets()); }
 
-KlarnaCapture CaptureAll(string orderId) { return Playground().Capture(orderId); }
-KlarnaCapture CapturePart(string orderId, long minor) { return Playground().Capture(orderId, minor, "Partial shipment"); }
+KlarnaClient.Captured CaptureAll(string orderId) { return Playground().Capture(orderId); }
+KlarnaClient.Captured CapturePart(string orderId, long minor) { return Playground().Capture(orderId, minor, "Partial shipment"); }
 void RefundAll(string orderId) { Playground().Refund(orderId); }
 void CancelOrder(string orderId) { Playground().Cancel(orderId); }

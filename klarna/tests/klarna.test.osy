@@ -34,7 +34,7 @@ void a_session_posts_the_market_and_the_COMPUTED_total() {
 
 [Test]
 void each_LINE_total_is_computed_so_a_caller_cannot_get_it_wrong() {
-    // ⛔ THE FIELD THAT IS NOT ON `BasketLine`. Klarna requires `total_amount = unit_price × quantity`, so a field the
+    // ⛔ THE FIELD THAT IS NOT ON `KlarnaClient.BasketLine`. Klarna requires `total_amount = unit_price × quantity`, so a field the
     //    caller could fill in wrongly is a field the kit should not offer. This asserts the computation, not a
     //    round-trip of something handed in.
     var posted = new List<string>();
@@ -265,7 +265,7 @@ void a_session_carries_the_merchants_own_reference() {
     var posted = new List<string>();
     Http.Post.Stub((url, body) => { posted.Add(body); return new HttpResponse { StatusCode = 200, Body = "{\"session_id\":\"s-2\"}" }; });
     var client = new KlarnaClient { Username = "u", Password = "p", PurchaseCountry = "SE", PurchaseCurrency = "SEK", Locale = "sv-SE" };
-    client.CreateSession([new BasketLine { Name = "Lamp", UnitPrice = 50000 }], "A-1041");
+    client.CreateSession([new KlarnaClient.BasketLine { Name = "Lamp", UnitPrice = 50000 }], "A-1041");
     Assert.Contains("\"merchant_reference1\":\"A-1041\"", posted[0]);
 }
 
@@ -293,7 +293,7 @@ void the_hosted_page_is_told_where_to_report_a_completed_session() {
                             true, "https://shop.test/klarna/events");
     Assert.Contains("\"status_update\":\"https://shop.test/klarna/events\"", posted[0]);
 
-    var e = JsonSerializer.Deserialize<KlarnaHostedPageEvent>(
+    var e = JsonSerializer.Deserialize<KlarnaPayments.HostedPageEvent>(
       "{\"event_id\":\"e-1\",\"session\":{\"session_id\":\"h-2\",\"status\":\"COMPLETED\",\"order_id\":\"o-7\"}}");
     Assert.Equal("COMPLETED", e.Session?.Status);
     Assert.Equal("o-7", e.Session?.OrderId);

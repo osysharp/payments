@@ -2,23 +2,6 @@ namespace Osysharp.Payments.Klarna;
 
 using Osysharp.Http;
 
-/// One thing in the basket, as an app writes it — the shape a caller SHOULD have to fill in.
-///
-/// ⭐ THERE IS NO `TotalAmount` HERE ON PURPOSE. Klarna requires `total_amount = unit_price × quantity` and refuses a
-/// mismatch, so a field the caller can get wrong is a field the kit should not have. `KlarnaClient` computes it.
-public class BasketLine {
-  public string Name = "";
-  public long Quantity = 1;
-  /// Minor units — 2000 is 20.00.
-  public long UnitPrice = 0;
-  /// Your own SKU or line id. Optional, and worth sending: it is what makes a refund months later traceable.
-  public string? Reference;
-  /// Tax in HUNDREDTHS OF A PERCENT — 2500 is 25%. Left at zero for a price with no tax line.
-  public long TaxRate = 0;
-  /// Klarna's line type — `discount` for money off, whose `UnitPrice` is then negative. Null for goods.
-  public string? Type;
-}
-
 /// Klarna payments. One factory in the app, then drive a purchase through it:
 ///
 ///   KlarnaClient Klarna() {
@@ -74,7 +57,7 @@ public class KlarnaClient {
   /// `intent` is `buy` for a one-off purchase, or `buy_and_tokenize` to ALSO keep the way the shopper pays for later
   /// charges they are not there for — Klarna asks their consent for that, and the authorization it hands back can
   /// make a customer token (`CreateCustomerToken`) as well as the order.
-  public KlarnaSession CreateSession(List<BasketLine> basket, string? merchantReference = null, string intent = "buy") {
+  public PaymentSession CreateSession(List<BasketLine> basket, string? merchantReference = null, string intent = "buy") {
     RequireMarket();
     if (basket.Count == 0) {
       throw new ExternalServiceException("A Klarna session needs at least one basket line — it is what the shopper is shown and what the total is computed from.");
@@ -88,20 +71,20 @@ public class KlarnaClient {
     // ⛔ COMPUTED, NEVER TAKEN FROM THE CALLER. Klarna refuses a session whose `order_amount` is not the sum of its
     //    lines, and its message names a field rather than the sum — so the arithmetic that can be wrong is done once,
     //    here, instead of at every call site.
-    var body = new KlarnaPurchaseRequest {
+    var body = new PurchaseRequest {
       PurchaseCountry = PurchaseCountry, PurchaseCurrency = PurchaseCurrency, Locale = Locale,
       OrderAmount = total, OrderTaxAmount = tax, OrderLines = lines, Intent = intent,
       MerchantReference = merchantReference,
     };
 
-    return JsonSerializer.Deserialize<KlarnaSession>(
+    return JsonSerializer.Deserialize<PaymentSession>(
       Post("/payments/v1/sessions", JsonSerializer.Serialize(body, JsonOptions())));
   }
 
   /// Read a session back — what it holds now, including whether it is still open. A session lives 48 hours or until
   /// an order is placed against it.
-  public KlarnaSession GetSession(string sessionId) {
-    return JsonSerializer.Deserialize<KlarnaSession>(Get("/payments/v1/sessions/" + Uri.EscapeDataString(sessionId)));
+  public PaymentSession GetSession(string sessionId) {
+    return JsonSerializer.Deserialize<PaymentSession>(Get("/payments/v1/sessions/" + Uri.EscapeDataString(sessionId)));
   }
 
   // ── the hosted page: Klarna's own checkout, for a shop with no checkout page of its own ─────────────────────────
@@ -112,35 +95,35 @@ public class KlarnaClient {
   /// place the order yourself — the shape a `buy_and_tokenize` session needs, because the customer token has to be
   /// made from that authorization BEFORE an order closes the session.
   ///
-  /// `statusUrl` is where Klarna POSTs a `KlarnaHostedPageEvent` when the session completes — give one, or an order
+  /// `statusUrl` is where Klarna POSTs a `KlarnaPayments.HostedPageEvent` when the session completes — give one, or an order
   /// whose shopper closed the tab after paying is never heard of.
   ///
   /// ⛔ AN ORDER ID IN A RETURN ADDRESS IS A CLAIM, NOT A PAYMENT. Anybody can type one into a URL. Read it back with
   ///    `GetOrder` and check it is YOUR order (`MerchantReference`), for the amount you expect, before you act on it.
-  public KlarnaHostedPage CreateHostedPage(string sessionId, string successUrl, string cancelUrl, string failureUrl,
+  public HostedPage CreateHostedPage(string sessionId, string successUrl, string cancelUrl, string failureUrl,
                                            bool placeOrder = true, string? statusUrl = null) {
     if (sessionId == "") { throw new ExternalServiceException("The Hosted Payment Page runs over a payment session — open one with CreateSession first."); }
-    var body = new KlarnaHostedPageRequest {
+    var body = new HostedPageRequest {
       PaymentSessionUrl = BaseUrl + "/payments/v1/sessions/" + Uri.EscapeDataString(sessionId),
-      MerchantUrls = new KlarnaMerchantUrls {
+      MerchantUrls = new KlarnaClient.MerchantUrls {
         Success = successUrl, Cancel = cancelUrl, Back = cancelUrl, Failure = failureUrl, Error = failureUrl,
         StatusUpdate = statusUrl,
       },
       // Said explicitly both ways: sending no options leaves the mode to Klarna's default.
-      Options = new KlarnaHostedPageOptions { PlaceOrderMode = placeOrder ? "PLACE_ORDER" : "NONE" },
+      Options = new HostedPageOptions { PlaceOrderMode = placeOrder ? "PLACE_ORDER" : "NONE" },
     };
-    return JsonSerializer.Deserialize<KlarnaHostedPage>(Post("/hpp/v1/sessions", JsonSerializer.Serialize(body, JsonOptions())));
+    return JsonSerializer.Deserialize<HostedPage>(Post("/hpp/v1/sessions", JsonSerializer.Serialize(body, JsonOptions())));
   }
 
   /// Read a Hosted Payment Page session back — its status and, for a page over a payment session, the shopper's
   /// `AuthorizationToken` once they have authorized.
-  public KlarnaHostedPageSession GetHostedPage(string hostedSessionId) {
-    return JsonSerializer.Deserialize<KlarnaHostedPageSession>(Get("/hpp/v1/sessions/" + Uri.EscapeDataString(hostedSessionId)));
+  public HostedPageSession GetHostedPage(string hostedSessionId) {
+    return JsonSerializer.Deserialize<HostedPageSession>(Get("/hpp/v1/sessions/" + Uri.EscapeDataString(hostedSessionId)));
   }
 
   /// Read an order back from Klarna's order management — its state, its amount and whose it is.
-  public KlarnaOrderDetails GetOrder(string orderId) {
-    return JsonSerializer.Deserialize<KlarnaOrderDetails>(Get("/ordermanagement/v1/orders/" + Uri.EscapeDataString(orderId)));
+  public OrderDetails GetOrder(string orderId) {
+    return JsonSerializer.Deserialize<OrderDetails>(Get("/ordermanagement/v1/orders/" + Uri.EscapeDataString(orderId)));
   }
 
   // ── the order ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -150,7 +133,7 @@ public class KlarnaClient {
   /// ⚠ THE BASKET IS SENT AGAIN, and it must still add up the same way. Klarna compares it with what the shopper
   /// authorized, so a basket that changed between the session and this call is refused — which is the protection
   /// working, not a bug to route around.
-  public KlarnaOrder CreateOrder(string authorizationToken, List<BasketLine> basket) {
+  public PlacedOrder CreateOrder(string authorizationToken, List<BasketLine> basket) {
     RequireMarket();
     if (authorizationToken == "") {
       throw new ExternalServiceException("A Klarna order needs the authorization token the shopper's browser received from Klarna's widget. There is no way to create one from a session id alone: the middle step of this flow happens in the browser.");
@@ -162,12 +145,12 @@ public class KlarnaClient {
     foreach (var line in lines) { total = total + line.TotalAmount; tax = tax + line.TotalTaxAmount; }
 
     // No `intent` here: it belongs to opening the session, and sending it again is refused.
-    var body = new KlarnaPurchaseRequest {
+    var body = new PurchaseRequest {
       PurchaseCountry = PurchaseCountry, PurchaseCurrency = PurchaseCurrency, Locale = Locale,
       OrderAmount = total, OrderTaxAmount = tax, OrderLines = lines,
     };
 
-    return JsonSerializer.Deserialize<KlarnaOrder>(Post(
+    return JsonSerializer.Deserialize<PlacedOrder>(Post(
       "/payments/v1/authorizations/" + Uri.EscapeDataString(authorizationToken) + "/order",
       JsonSerializer.Serialize(body, JsonOptions())));
   }
@@ -176,13 +159,13 @@ public class KlarnaClient {
   /// read back with `GetSession` — for a flow whose server no longer has the basket (the Hosted Payment Page with
   /// `placeOrder: false`). Klarna compares the order with what the shopper authorized, so the session's own copy is
   /// the one body that cannot disagree with it.
-  public KlarnaOrder PlaceSessionOrder(string authorizationToken, KlarnaSession session) {
-    var body = new KlarnaPurchaseRequest {
+  public PlacedOrder PlaceSessionOrder(string authorizationToken, PaymentSession session) {
+    var body = new PurchaseRequest {
       PurchaseCountry = session.PurchaseCountry ?? "", PurchaseCurrency = session.PurchaseCurrency ?? "", Locale = session.Locale ?? "",
       OrderAmount = session.OrderAmount, OrderTaxAmount = session.OrderTaxAmount, OrderLines = session.OrderLines,
       MerchantReference = session.MerchantReference,
     };
-    return JsonSerializer.Deserialize<KlarnaOrder>(Post(
+    return JsonSerializer.Deserialize<PlacedOrder>(Post(
       "/payments/v1/authorizations/" + Uri.EscapeDataString(authorizationToken) + "/order",
       JsonSerializer.Serialize(body, JsonOptions())));
   }
@@ -196,21 +179,21 @@ public class KlarnaClient {
   ///
   /// ⛔ MAKE IT BEFORE THE ORDER. Placing an order closes the session the authorization belongs to, so the token comes
   ///    first and the order second, both from the same authorization token.
-  public KlarnaCustomerToken CreateCustomerToken(string authorizationToken, string description) {
+  public CustomerToken CreateCustomerToken(string authorizationToken, string description) {
     RequireMarket();
-    var body = new KlarnaCustomerTokenRequest {
+    var body = new CustomerTokenRequest {
       PurchaseCountry = PurchaseCountry, PurchaseCurrency = PurchaseCurrency, Locale = Locale,
       Description = description == "" ? "Saved for later payments" : description, IntendedUse = "SUBSCRIPTION",
     };
-    return JsonSerializer.Deserialize<KlarnaCustomerToken>(Post(
+    return JsonSerializer.Deserialize<CustomerToken>(Post(
       "/payments/v1/authorizations/" + Uri.EscapeDataString(authorizationToken) + "/customer-token",
       JsonSerializer.Serialize(body, JsonOptions())));
   }
 
   /// Read a customer token back — whether it is still active, and what the shopper pays with (a card's brand and
   /// masked number, a direct debit's masked account).
-  public KlarnaCustomerTokenDetails GetCustomerToken(string customerToken) {
-    return JsonSerializer.Deserialize<KlarnaCustomerTokenDetails>(Get("/customer-token/v1/tokens/" + Uri.EscapeDataString(customerToken)));
+  public CustomerTokenDetails GetCustomerToken(string customerToken) {
+    return JsonSerializer.Deserialize<CustomerTokenDetails>(Get("/customer-token/v1/tokens/" + Uri.EscapeDataString(customerToken)));
   }
 
   /// Charge a customer token with the shopper not there — a renewal. `idempotencyKey` makes a retried charge ONE
@@ -218,9 +201,9 @@ public class KlarnaClient {
   ///
   /// ⭐ A REFUSAL IS AN ANSWER HERE, NOT AN EXCEPTION. Klarna says no to a token order with a 4xx — 400 a field it
   /// refused, 403 not allowed, 404 no such token, 409 a mismatch — and a caller renewing a subscription needs the
-  /// reason in hand rather than a stack trace. So every non-2xx comes back in `KlarnaTokenCharge`, with its status
+  /// reason in hand rather than a stack trace. So every non-2xx comes back in `TokenCharge`, with its status
   /// and Klarna's error, and nothing here throws for one.
-  public KlarnaTokenCharge ChargeToken(string customerToken, List<BasketLine> basket, string? merchantReference = null,
+  public TokenCharge ChargeToken(string customerToken, List<BasketLine> basket, string? merchantReference = null,
                                        string? idempotencyKey = null, bool autoCapture = true) {
     if (PurchaseCurrency == "") {
       throw new ExternalServiceException("A Klarna token order needs a `PurchaseCurrency` (\"SEK\") — the currency the token is charged in.");
@@ -229,7 +212,7 @@ public class KlarnaClient {
     var total = 0L;
     var tax = 0L;
     foreach (var line in lines) { total = total + line.TotalAmount; tax = tax + line.TotalTaxAmount; }
-    var body = new KlarnaTokenOrderRequest {
+    var body = new TokenOrderRequest {
       PurchaseCurrency = PurchaseCurrency, OrderAmount = total, OrderTaxAmount = tax, OrderLines = lines,
       MerchantReference = merchantReference, AutoCapture = autoCapture,
     };
@@ -238,17 +221,17 @@ public class KlarnaClient {
     var path = "/customer-token/v1/tokens/" + Uri.EscapeDataString(customerToken) + "/order";
     var r = Http.Post(BaseUrl + path, JsonSerializer.Serialize(body, JsonOptions()), "application/json", headers);
     if (r.IsSuccess) {
-      return new KlarnaTokenCharge { StatusCode = r.StatusCode, Order = JsonSerializer.Deserialize<KlarnaOrder>(r.Body) };
+      return new TokenCharge { StatusCode = r.StatusCode, Order = JsonSerializer.Deserialize<PlacedOrder>(r.Body) };
     }
-    var charge = new KlarnaTokenCharge { StatusCode = r.StatusCode, Failure = Failure(path, r) };
-    if (r.Body.TrimStart().StartsWith("{")) { charge.Error = JsonSerializer.Deserialize<KlarnaError>(r.Body); }
+    var charge = new TokenCharge { StatusCode = r.StatusCode, Failure = Failure(path, r) };
+    if (r.Body.TrimStart().StartsWith("{")) { charge.Error = JsonSerializer.Deserialize<KlarnaClient.Error>(r.Body); }
     return charge;
   }
 
   /// Stop keeping a way to pay — the shopper removed it. Klarna accepts the change and applies it (202).
   public void CancelCustomerToken(string customerToken) {
     var path = "/customer-token/v1/tokens/" + Uri.EscapeDataString(customerToken) + "/status";
-    var r = Http.Patch(BaseUrl + path, JsonSerializer.Serialize(new KlarnaTokenStatusRequest { Status = "CANCELLED" }, JsonOptions()),
+    var r = Http.Patch(BaseUrl + path, JsonSerializer.Serialize(new TokenStatusRequest { Status = "CANCELLED" }, JsonOptions()),
                        "application/json", Headers());
     if (!r.IsSuccess) { throw new ExternalServiceException(Failure(path, r)); }
   }
@@ -259,14 +242,14 @@ public class KlarnaClient {
   ///
   /// `amountMinor` of 0 captures the whole order, which is the common case. A partial capture is for a partial
   /// shipment, and Klarna allows several against one order.
-  public KlarnaCapture Capture(string orderId, long amountMinor = 0, string? description = null) {
+  public Captured Capture(string orderId, long amountMinor = 0, string? description = null) {
     var path = "/ordermanagement/v1/orders/" + Uri.EscapeDataString(orderId) + "/captures";
     // ⚠ AN ABSENT AMOUNT IS THE ONLY WAY TO SAY "ALL OF IT". `captured_amount: 0` captures NOTHING and answers
     //   success — the shopper unbilled, the order still open, and nothing anywhere saying so — which is why the
     //   request field is nullable and the serializer drops it.
-    var body = new KlarnaCaptureRequest { Description = description };
+    var body = new CaptureRequest { Description = description };
     if (amountMinor > 0) { body.CapturedAmount = amountMinor; }
-    return JsonSerializer.Deserialize<KlarnaCapture>(Post(path, JsonSerializer.Serialize(body, JsonOptions())));
+    return JsonSerializer.Deserialize<Captured>(Post(path, JsonSerializer.Serialize(body, JsonOptions())));
   }
 
   /// Give money back. `amountMinor` of 0 refunds everything captured.
@@ -275,7 +258,7 @@ public class KlarnaClient {
   /// and an order that was never captured is CANCELLED rather than refunded. Klarna's refusal here names an amount;
   /// this note names the distinction.
   public void Refund(string orderId, long amountMinor = 0, string? description = null) {
-    var body = new KlarnaRefundRequest { Description = description };
+    var body = new RefundRequest { Description = description };
     if (amountMinor > 0) { body.RefundedAmount = amountMinor; }
     Post("/ordermanagement/v1/orders/" + Uri.EscapeDataString(orderId) + "/refunds",
          JsonSerializer.Serialize(body, JsonOptions()));
@@ -289,8 +272,8 @@ public class KlarnaClient {
   // ── the wire ──────────────────────────────────────────────────────────────────────────────────────────────────
 
   /// Basket lines with their arithmetic done. The one place `total_amount` and `total_tax_amount` are computed.
-  List<KlarnaOrderLine> Lines(List<BasketLine> basket) {
-    List<KlarnaOrderLine> lines = [];
+  List<OrderLine> Lines(List<BasketLine> basket) {
+    List<OrderLine> lines = [];
     foreach (var item in basket) {
       if (item.Name == "") {
         throw new ExternalServiceException("A basket line needs a `Name`: Klarna shows it to the shopper, so a line without one is a line nobody can identify on their statement.");
@@ -308,7 +291,7 @@ public class KlarnaClient {
       // to get wrong because there is nothing to round.
       var taxAmount = item.TaxRate > 0 ? total * item.TaxRate / (10000 + item.TaxRate) : 0;
 
-      lines.Add(new KlarnaOrderLine {
+      lines.Add(new OrderLine {
         Type = item.Type,
         Name = item.Name,
         Quantity = item.Quantity,
@@ -347,11 +330,11 @@ public class KlarnaClient {
   }
 
   /// Payouts made between two instants (Settlements API v1), each page followed.
-  public List<KlarnaPayout> Payouts(DateTime from, DateTime to) {
-    List<KlarnaPayout> all = [];
+  public List<SettlementPayout> Payouts(DateTime from, DateTime to) {
+    List<SettlementPayout> all = [];
     var offset = 0;
     while (true) {
-      var page = JsonSerializer.Deserialize<KlarnaPayoutList>(Get("/settlements/v1/payouts?start_date="
+      var page = JsonSerializer.Deserialize<PayoutList>(Get("/settlements/v1/payouts?start_date="
         + Uri.EscapeDataString(from.ToString("yyyy-MM-ddTHH:mm:ssZ")) + "&end_date=" + Uri.EscapeDataString(to.ToString("yyyy-MM-ddTHH:mm:ssZ"))
         + "&size=500&offset=" + Convert.ToString(offset)));
       all.AddRange(page.Payouts);
@@ -362,11 +345,11 @@ public class KlarnaClient {
   }
 
   /// The transactions of one payout, by its payment reference, each page followed.
-  public List<KlarnaSettlementTransaction> PayoutTransactions(string paymentReference) {
-    List<KlarnaSettlementTransaction> all = [];
+  public List<SettlementTransaction> PayoutTransactions(string paymentReference) {
+    List<SettlementTransaction> all = [];
     var offset = 0;
     while (true) {
-      var page = JsonSerializer.Deserialize<KlarnaSettlementTransactionList>(Get("/settlements/v1/transactions?payment_reference="
+      var page = JsonSerializer.Deserialize<SettlementTransactionList>(Get("/settlements/v1/transactions?payment_reference="
         + Uri.EscapeDataString(paymentReference) + "&size=500&offset=" + Convert.ToString(offset)));
       all.AddRange(page.Transactions);
       if (page.Transactions.Count < 500) { break; }
@@ -385,7 +368,7 @@ public class KlarnaClient {
   string Failure(string path, HttpResponse r) {
     var detail = r.Body;
     if (r.Body != "") {
-      var error = JsonSerializer.Deserialize<KlarnaError>(r.Body);
+      var error = JsonSerializer.Deserialize<KlarnaClient.Error>(r.Body);
       if (error.ErrorCode != null || error.ErrorMessages.Count > 0) {
         detail = (error.ErrorCode ?? "error") + ": " + string.Join("; ", error.ErrorMessages);
         // ⚑ THE CORRELATION ID IS WHAT KLARNA'S SUPPORT ASKS FOR FIRST. Dropping it turns a five-minute conversation
@@ -400,5 +383,22 @@ public class KlarnaClient {
              + "is pointed at " + BaseUrl + ".";
     }
     return "Klarna " + path + " answered " + Convert.ToString(r.StatusCode) + ": " + detail;
+  }
+
+  /// One thing in the basket, as an app writes it — the shape a caller SHOULD have to fill in.
+  ///
+  /// ⭐ THERE IS NO `TotalAmount` HERE ON PURPOSE. Klarna requires `total_amount = unit_price × quantity` and refuses a
+  /// mismatch, so a field the caller can get wrong is a field the kit should not have. `KlarnaClient` computes it.
+  public class BasketLine {
+    public string Name = "";
+    public long Quantity = 1;
+    /// Minor units — 2000 is 20.00.
+    public long UnitPrice = 0;
+    /// Your own SKU or line id. Optional, and worth sending: it is what makes a refund months later traceable.
+    public string? Reference;
+    /// Tax in HUNDREDTHS OF A PERCENT — 2500 is 25%. Left at zero for a price with no tax line.
+    public long TaxRate = 0;
+    /// Klarna's line type — `discount` for money off, whose `UnitPrice` is then negative. Null for goods.
+    public string? Type;
   }
 }

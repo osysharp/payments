@@ -4,7 +4,7 @@ namespace ShopExample;
 using Osysharp.Payments.Klarna;
 
 [AllowAnonymous] string KlarnaEvents() {
-  var e = JsonSerializer.Deserialize<KlarnaHostedPageEvent>(Request.RawBody ?? "");
+  var e = JsonSerializer.Deserialize<KlarnaPayments.HostedPageEvent>(Request.RawBody ?? "");
   if (e.Session?.Status == "COMPLETED" && e.Session?.OrderId != null) {
     Log.Information("Klarna placed {Order}", e.Session.OrderId);
   }

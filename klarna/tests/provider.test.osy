@@ -8,7 +8,7 @@ KlarnaPayments Provider() {
   return new KlarnaPayments { Username = "u", Password = "p", Playground = true, Country = "SE", Locale = "sv-SE" };
 }
 
-HttpResponse KlarnaOrder(string reference, long amount, string status, string fraud) {
+HttpResponse KlarnaOrderAnswer(string reference, long amount, string status, string fraud) {
   return new HttpResponse { StatusCode = 200,
     Body = "{\"order_id\":\"k-1\",\"status\":\"" + status + "\",\"fraud_status\":\"" + fraud + "\",\"order_amount\":"
       + Convert.ToString(amount) + ",\"merchant_reference1\":\"" + reference + "\"}" };
@@ -55,20 +55,20 @@ void a_discount_is_its_own_negative_line_of_type_discount() {
 
 [Test]
 void an_order_is_authorised_only_for_this_reference_this_amount_and_a_passed_fraud_check() {
-  Http.Get.Stub((url, headers) => KlarnaOrder("RC-1", 29000, "AUTHORIZED", "ACCEPTED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer("RC-1", 29000, "AUTHORIZED", "ACCEPTED"));
   Assert.Equal(PaymentState.Authorized, Provider().Check("RC-1", 29000, "k-1").State);
   Assert.Equal(PaymentState.NotPaid, Provider().Check("RC-2", 29000, "k-1").State);
   Assert.Equal(PaymentState.NotPaid, Provider().Check("RC-1", 100, "k-1").State);
-  Http.Get.Stub((url, headers) => KlarnaOrder("RC-1", 29000, "AUTHORIZED", "PENDING"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer("RC-1", 29000, "AUTHORIZED", "PENDING"));
   Assert.Equal(PaymentState.Pending, Provider().Check("RC-1", 29000, "k-1").State);
 }
 
 [Test]
 void a_callback_is_believed_only_as_far_as_klarna_confirms_it() {
   var completed = "{\"event_id\":\"e-1\",\"session\":{\"session_id\":\"h-1\",\"status\":\"COMPLETED\",\"order_id\":\"k-1\"}}";
-  Http.Get.Stub((url, headers) => KlarnaOrder("RC-1", 29000, "CANCELLED", "ACCEPTED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer("RC-1", 29000, "CANCELLED", "ACCEPTED"));
   Assert.Equal(PaymentEventKind.Other, Provider().HandleEvent(completed, new Dictionary<string, string>())[0].Kind);
-  Http.Get.Stub((url, headers) => KlarnaOrder("RC-1", 29000, "AUTHORIZED", "ACCEPTED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer("RC-1", 29000, "AUTHORIZED", "ACCEPTED"));
   var e = Provider().HandleEvent(completed, new Dictionary<string, string>())[0];
   Assert.Equal(PaymentEventKind.Paid, e.Kind);
   Assert.Equal("RC-1", e.Reference);
@@ -79,10 +79,10 @@ void a_callback_is_believed_only_as_far_as_klarna_confirms_it() {
 void refunding_an_order_never_captured_cancels_it_and_a_captured_one_is_refunded() {
   var urls = new List<string>();
   Http.Post.Stub((url, body) => { urls.Add(url); return new HttpResponse { StatusCode = 201, Body = "{}" }; });
-  Http.Get.Stub((url, headers) => KlarnaOrder("RC-1", 29000, "AUTHORIZED", "ACCEPTED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer("RC-1", 29000, "AUTHORIZED", "ACCEPTED"));
   Provider().Refund("k-1", 0, "Changed mind", "o-1");
   Assert.EndsWith("/ordermanagement/v1/orders/k-1/cancel", urls[0]);
-  Http.Get.Stub((url, headers) => KlarnaOrder("RC-1", 29000, "CAPTURED", "ACCEPTED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer("RC-1", 29000, "CAPTURED", "ACCEPTED"));
   Provider().Refund("k-1", 12000, "Returned", "r-1");
   Assert.EndsWith("/ordermanagement/v1/orders/k-1/refunds", urls[1]);
 }
@@ -172,7 +172,7 @@ void the_return_makes_the_customer_token_before_placing_the_order_and_answers_it
     : url.EndsWith("/payments/v1/sessions/s-9") ? KeptSession("RC-9", 29000, "incomplete")
     : url.EndsWith("/customer-token/v1/tokens/ct-9") ? new HttpResponse { StatusCode = 200, Body =
         "{\"payment_method_type\":\"CARD\",\"status\":\"ACTIVE\",\"card\":{\"brand\":\"VISA\",\"expiry_date\":\"12/2030\",\"masked_number\":\"************1234\"}}" }
-    : KlarnaOrder("RC-9", 29000, "AUTHORIZED", "ACCEPTED"));
+    : KlarnaOrderAnswer("RC-9", 29000, "AUTHORIZED", "ACCEPTED"));
   Http.Post.Stub((url, body) => {
     urls.Add(url); posted.Add(body);
     return url.EndsWith("/customer-token")
