@@ -128,6 +128,7 @@ public class StripeClient {
   /// first answer for 24 hours per key, so a handler that runs twice — a redelivered event, a retried workflow step,
   /// a customer double-clicking — creates ONE payment. Pass something derived from what the payment is ABOUT (an
   /// order reference), never a timestamp or a random value, or every retry is a fresh charge.
+  [Effects(Effect.Spends)]
   public StripePaymentIntent CreatePaymentIntent(PaymentIntentRequest request, string? idempotencyKey = null) {
     if (request.Amount <= 0) {
       throw new ExternalServiceException($"A payment intent needs a positive amount in minor units; this one has {request.Amount}. 20.00 SEK is `Amount = 2000`, not 20.");
@@ -171,6 +172,7 @@ public class StripeClient {
 
   /// Take the money on an intent created with `CaptureLater`. `amountMinor` of 0 captures the full authorized
   /// amount, which is the common case; a smaller amount captures part and releases the rest.
+  [Effects(Effect.Spends)]
   public StripePaymentIntent CapturePaymentIntent(string intentId, long amountMinor = 0, string? idempotencyKey = null) {
     var form = new FormBody();
     if (amountMinor > 0) { form.AddLong("amount_to_capture", amountMinor); }
@@ -193,6 +195,7 @@ public class StripeClient {
 
   /// Hand payment intent `intentId` to reader `readerId`, which asks the customer to tap, insert or swipe the card.
   /// Answers the reader, whose action is usually still `in_progress`.
+  [Effects(Effect.Spends)]
   public StripeReader ProcessOnReader(string readerId, string intentId, string? idempotencyKey = null) {
     var form = new FormBody();
     form.Add("payment_intent", intentId);
@@ -361,6 +364,7 @@ public class StripeClient {
   /// `reason` is one of `duplicate`, `fraudulent`, `requested_by_customer`. It is optional to Stripe and worth
   /// setting anyway: `fraudulent` feeds their risk model, and the other two are how your own dashboard stays
   /// readable a year later.
+  [Effects(Effect.Spends)]
   public StripeRefund CreateRefund(string paymentIntentId, long amountMinor = 0, string? reason = null,
                                    string? idempotencyKey = null) {
     var form = new FormBody();
