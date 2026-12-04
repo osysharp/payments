@@ -38,9 +38,9 @@ public class StripePayments : IPaymentProvider {
   StripeClient Client() { return new StripeClient { ApiKey = ApiKey }; }
 
   public PaymentStart Start(PaymentRequest request) {
-    List<CheckoutLineItem> lines = [];
+    List<StripeClient.CheckoutLineItem> lines = [];
     foreach (var l in request.Lines.Where(x => x.UnitPrice > 0)) {
-      lines.Add(new CheckoutLineItem { ProductName = l.Name, UnitAmount = l.UnitPrice, Currency = request.Currency.ToLower(),
+      lines.Add(new StripeClient.CheckoutLineItem { ProductName = l.Name, UnitAmount = l.UnitPrice, Currency = request.Currency.ToLower(),
                                        Quantity = l.Quantity });
     }
     // A checkout page's lines cannot be negative, so a discount goes on as ONE coupon for what the negative lines add
@@ -54,10 +54,10 @@ public class StripePayments : IPaymentProvider {
       coupons.Add(coupon.CouponId ?? "");
     }
     if (lines.Count == 0) {
-      lines.Add(new CheckoutLineItem { ProductName = request.Description, UnitAmount = request.Amount,
+      lines.Add(new StripeClient.CheckoutLineItem { ProductName = request.Description, UnitAmount = request.Amount,
                                        Currency = request.Currency.ToLower() });
     }
-    var session = Client().CreateCheckoutSession(new CheckoutSessionRequest {
+    var session = Client().CreateCheckoutSession(new StripeClient.CheckoutSessionRequest {
       LineItems = lines,
       Coupons = coupons,
       CustomerEmail = request.CustomerEmail,
@@ -103,9 +103,9 @@ public class StripePayments : IPaymentProvider {
     if (slash <= 0) { return new PaymentCheck { State = PaymentState.Failed, Message = "That saved card is not one Stripe kept." }; }
     var metadata = new Dictionary<string, string>();
     metadata.Add("reference", request.Reference);
-    StripePaymentIntent intent;
+    StripeClient.PaymentIntent intent;
     try {
-      intent = Client().CreatePaymentIntent(new PaymentIntentRequest {
+      intent = Client().CreatePaymentIntent(new StripeClient.PaymentIntentRequest {
         Amount = request.Amount, Currency = request.Currency.ToLower(), Customer = savedMethod.Substring(0, slash),
         PaymentMethod = savedMethod.Substring(slash + 1), OffSession = true, Description = request.Description,
         Metadata = metadata,

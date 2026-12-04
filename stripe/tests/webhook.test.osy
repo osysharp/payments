@@ -24,7 +24,7 @@ void a_correctly_signed_event_verifies_and_parses() {
 
 [Test]
 void the_verified_payload_is_carried_through_BYTE_FOR_BYTE() {
-  // ⚑ SO THAT `StripeEventObject` BEING A SUBSET COSTS NOTHING. An event kind it does not cover is one
+  // ⚑ SO THAT `StripeWebhook.EventObject` BEING A SUBSET COSTS NOTHING. An event kind it does not cover is one
   //   `JsonSerializer.Deserialize<YourShape>(e.Payload)` away, over JSON that has been PROVEN to be Stripe's.
   var payload = "{\"id\":\"evt_2\",\"type\":\"invoice.paid\",\"created\":1700000000,\"livemode\":false,\"data\":{\"object\":{\"id\":\"in_1\",\"object\":\"invoice\",\"hosted_invoice_url\":\"https://pay.stripe.com/i/1\"}}}";
 

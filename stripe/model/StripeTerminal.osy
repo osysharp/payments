@@ -51,7 +51,7 @@ public class StripeTerminal : ICounterPayment {
     var client = Client();
     var metadata = new Dictionary<string, string>();
     metadata.Add("reference", request.Reference);
-    var intent = client.CreatePaymentIntent(new PaymentIntentRequest {
+    var intent = client.CreatePaymentIntent(new StripeClient.PaymentIntentRequest {
       Amount = request.Amount, Currency = request.Currency.ToLower(), Description = request.Description,
       PaymentMethodTypes = ["card_present"], Metadata = metadata,
     }, "counter-" + (request.IdempotencyKey == "" ? request.Reference : request.IdempotencyKey));

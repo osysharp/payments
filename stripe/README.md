@@ -33,7 +33,7 @@ learns which.
 // app.osy
 app Shop {
   model "**/*.osy";
-  use Osysharp.Payments.Stripe@0 { egress "api.stripe.com"; }
+  use Osysharp.Payments.Stripe@1 { egress "api.stripe.com"; }
 }
 ```
 
@@ -49,8 +49,8 @@ app.Secrets = [ new Secret("StripeApiKey"), new Secret("StripeWebhookSecret") ];
 StripeClient Stripe() { return new StripeClient { ApiKey = Secret.StripeApiKey }; }
 
 string CheckoutUrl(Order order) {
-  var session = Stripe().CreateCheckoutSession(new CheckoutSessionRequest {
-    LineItems  = [new CheckoutLineItem { ProductName = $"Order {order.Reference}",
+  var session = Stripe().CreateCheckoutSession(new StripeClient.CheckoutSessionRequest {
+    LineItems  = [new StripeClient.CheckoutLineItem { ProductName = $"Order {order.Reference}",
                                          UnitAmount = order.TotalMinor, Currency = "sek" }],
     SuccessUrl = $"{App.BaseUrl}/orders/{order.Reference}/{{CHECKOUT_SESSION_ID}}",
     CancelUrl  = $"{App.BaseUrl}/orders/{order.Reference}",
@@ -112,10 +112,11 @@ new StripeTerminal { ApiKey = Secret.StripeApiKey, ReaderId = "tmr_…", Currenc
 
 | | |
 |---|---|
-| `StripeClient` | payment intents (create · get · capture · cancel), hosted Checkout sessions (create · get), customers, refunds |
-| `StripeWebhook` | HMAC-SHA256 signature verification with a replay window and rotation support |
+| `StripeClient` | the calls an app makes: payment intents (`CreatePaymentIntent` · `GetPaymentIntent` · `CapturePaymentIntent` · `CancelPaymentIntent`), hosted Checkout sessions (`CreateCheckoutSession` · `GetCheckoutSession`), a card reader (`ProcessOnReader` · `GetReader` · `CancelReaderAction` · `PresentTestCard`), `CreateCoupon`, `CreateCustomer`, saved cards (`GetPaymentMethod` · `DetachPaymentMethod`), payouts (`ListPayouts` · `PayoutTransactions`) and `CreateRefund` |
+| `StripeClient.PaymentIntent`, `.CheckoutSession`, `.Refund`, … | the request and response shapes, nested in the client (`model/StripeClient.Wire.osy`), with every `id` mapped through `[ExternalName]` |
+| `StripeWebhook` | HMAC-SHA256 signature verification with a replay window and rotation support; `Verify` answers a `StripeWebhook.VerifiedEvent` |
+| `StripePayments`, `StripeTerminal` | the payments contract's provider for online checkout, and its counter payment through a reader |
 | `FormBody` | Stripe's form encoding — nested brackets, indexed lists, sorted metadata |
-| `StripeWire` | the response shapes, with every `id` mapped through `[ExternalName]` |
 
 ## Pin your API version once you are live
 
@@ -129,7 +130,7 @@ new StripeClient { ApiKey = Secret.StripeApiKey, ApiVersion = "2025-08-27.basil"
 
 ## Source and tests
 
-Everything is in `model/` — four files, no C# anywhere. `tests/` is the producer's own project: tests that
+Everything is in `model/` — five files, no C# anywhere. `tests/` is the producer's own project: tests that
 assert what went on the wire rather than that a call returned, including the whole webhook-forgery surface. It does
 not ship, and `osy publish` runs it and refuses a version that fails.
 

@@ -1,26 +1,5 @@
 namespace Osysharp.Payments.Stripe;
 
-/// One webhook event that has been PROVEN to come from Stripe.
-///
-/// ⭐ THE TYPE IS THE POINT. A handler that takes a `StripeVerifiedEvent` cannot be handed an unverified one, so
-///    "did we check the signature?" stops being a question anybody has to remember to ask — it is answered by what
-///    the function accepts.
-public class StripeVerifiedEvent {
-  /// `payment_intent.succeeded`, `checkout.session.completed`, …
-  public string Type = "";
-  public string EventId = "";
-  /// When Stripe created it, unix seconds.
-  public long Created = 0;
-  /// ⛔ FALSE FOR A TEST-MODE EVENT. Check it before you fulfil anything: a test key for your account — which every
-  ///    developer who has run the app locally holds — can otherwise drive your production fulfilment.
-  public bool Livemode = false;
-  /// The common fields of `data.object`. See `StripeEventObject`: it is deliberately a subset.
-  public StripeEventObject? Object;
-  /// The verified raw JSON, byte-for-byte as it was signed. Deserialize it into a class of your own for any event
-  /// whose shape `StripeEventObject` does not cover — that is ordinary Osy# and needs nothing from this kit.
-  public string Payload = "";
-}
-
 /// Verifies that a webhook request really came from Stripe.
 ///
 ///   [AllowAnonymous] void StripeHook(string body, string signature) {
@@ -52,7 +31,7 @@ public class StripeWebhook {
 
   /// Verify and parse. Throws `ValidationException` if the request is not provably Stripe's — which an endpoint
   /// should answer as 400, never as 500, and never by processing it anyway.
-  public StripeVerifiedEvent Verify(string payload, string signatureHeader) {
+  public VerifiedEvent Verify(string payload, string signatureHeader) {
     if (SigningSecret == "") {
       throw new ValidationException("This webhook has no `SigningSecret`. Set it to the endpoint's `whsec_…` secret from the Stripe dashboard — not the API key, which is a different secret and will fail every verification.");
     }
@@ -105,8 +84,8 @@ public class StripeWebhook {
       throw new ValidationException("This webhook's signature does not match. Either it did not come from Stripe, or the body was re-serialized before it got here — the signature covers the RAW bytes, so pass the request body through untouched.");
     }
 
-    var envelope = JsonSerializer.Deserialize<StripeEventEnvelope>(payload);
-    return new StripeVerifiedEvent {
+    var envelope = JsonSerializer.Deserialize<EventEnvelope>(payload);
+    return new VerifiedEvent {
       Type = envelope.Type ?? "",
       EventId = envelope.EventId ?? "",
       Created = envelope.Created,
@@ -135,5 +114,68 @@ public class StripeWebhook {
       if (left[i] != right[i]) { differences = differences + 1; }
     }
     return differences == 0;
+  }
+
+  /// One webhook event that has been PROVEN to come from Stripe.
+  ///
+  /// ⭐ THE TYPE IS THE POINT. A handler that takes a `VerifiedEvent` cannot be handed an unverified one, so
+  ///    "did we check the signature?" stops being a question anybody has to remember to ask — it is answered by what
+  ///    the function accepts.
+  public class VerifiedEvent {
+    /// `payment_intent.succeeded`, `checkout.session.completed`, …
+    public string Type = "";
+    public string EventId = "";
+    /// When Stripe created it, unix seconds.
+    public long Created = 0;
+    /// ⛔ FALSE FOR A TEST-MODE EVENT. Check it before you fulfil anything: a test key for your account — which every
+    ///    developer who has run the app locally holds — can otherwise drive your production fulfilment.
+    public bool Livemode = false;
+    /// The common fields of `data.object`. See `EventObject`: it is deliberately a subset.
+    public EventObject? Object;
+    /// The verified raw JSON, byte-for-byte as it was signed. Deserialize it into a class of your own for any event
+    /// whose shape `EventObject` does not cover — that is ordinary Osy# and needs nothing from this kit.
+    public string Payload = "";
+  }
+
+  /// The COMMON fields of a webhook event's `data.object`, whatever kind of object it is.
+  ///
+  /// ⚠ IT IS A SUBSET AND SAYS SO. `data.object` is a PaymentIntent for `payment_intent.*`, a Checkout Session for
+  ///   `checkout.session.*`, an Invoice for `invoice.*` — one class cannot be all of them, and pretending otherwise
+  ///   would put fields on it that are null for most events with nothing saying why. These are the fields those kinds
+  ///   genuinely share. For anything else, `VerifiedEvent.Payload` is the verified raw JSON: deserialize it into
+  ///   a class of your own, which is ordinary Osy# and needs nothing from this kit.
+  public class EventObject {
+    [ExternalName("id")] public string? ObjectId;
+    /// What kind of thing this is — `payment_intent`, `checkout.session`, `charge`, `invoice`.
+    [ExternalName("object")] public string? ObjectType;
+    [ExternalName("status")] public string? Status;
+    [ExternalName("payment_status")] public string? PaymentStatus;
+    [ExternalName("amount")] public long Amount;
+    [ExternalName("amount_total")] public long AmountTotal;
+    [ExternalName("currency")] public string? Currency;
+    [ExternalName("payment_intent")] public string? PaymentIntent;
+    [ExternalName("customer")] public string? Customer;
+    /// On a checkout-session event: the session's `ClientReferenceId` — which of YOUR orders it paid for.
+    [ExternalName("client_reference_id")] public string? ClientReferenceId;
+    /// Your own keys, as you set them — on a payment intent charged without the customer, `reference`.
+    [ExternalName("metadata")] public Dictionary<string, string>? Metadata;
+  }
+
+  /// The `data` wrapper Stripe puts every event object inside.
+  public class EventData {
+    [ExternalName("object")] public EventObject? Object;
+  }
+
+  /// One webhook event, as Stripe sends it.
+  public class EventEnvelope {
+    [ExternalName("id")] public string? EventId;
+    /// `payment_intent.succeeded`, `checkout.session.completed`, … — the whole reason you are reading this.
+    [ExternalName("type")] public string? Type;
+    /// When Stripe created it, as unix seconds.
+    [ExternalName("created")] public long Created;
+    /// ⛔ FALSE IN TEST MODE. A handler that fulfils an order without checking this can be driven by anyone holding a
+    ///    test key for your account — which is every developer who has ever run the app locally.
+    [ExternalName("livemode")] public bool Livemode;
+    [ExternalName("data")] public EventData? Data;
   }
 }

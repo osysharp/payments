@@ -1,0 +1,108 @@
+# restructure.plan — Osysharp.Payments.Stripe
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 28 declarations: 24 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 4 stay.
+# names: 21 renamed, 0 need a name, 3 keep theirs.
+
+## dependents — 5 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall         app
+../../Apps/grounds-and-grapes         app
+../../Apps/rust-and-chrome            app
+../../Apps/thrift-store/second-round  app
+../shop/tests                         app
+
+## docs — 2 pages read, 28 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/project/package.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:33
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:45
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:50
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:300
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:1282
+# left untouched, does not parse as Osy#: README.md:100
+# left untouched, does not parse as Osy#: README.md:127
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# model/StripeClient.osy:85: CheckoutSessionRequest
+# model/StripeClient.osy:86: CheckoutLineItem
+
+## homes — name, kind, home, as; why; how many references name it
+CheckoutLineItem              class     -> StripeClient        nested class        # pinned · 11 references in 3 files
+CheckoutSessionRequest        class     -> StripeClient        nested class        # pinned · 8 references in 3 files
+PaymentIntentRequest          class     -> StripeClient        nested class        # pinned · 8 references in 4 files
+StripeBalanceSource           class     -> StripeClient        nested class        # its users · 1 reference in 1 file
+StripeBalanceTransaction      class     -> StripeClient        nested class        # its users · 3 references in 2 files
+StripeBalanceTransactionList  class     -> StripeClient        nested class        # its users · 1 reference in 1 file
+StripeCard                    class     -> StripeClient        nested class        # its users · 1 reference in 1 file
+StripeCheckoutSession         class     -> StripeClient        nested class        # its users · 11 references in 2 files
+StripeCoupon                  class     -> StripeClient        nested class        # its users · 2 references in 1 file
+StripeCustomer                class     -> StripeClient        nested class        # its users · 3 references in 2 files
+StripeError                   class     -> StripeClient        nested class        # its users · 2 references in 1 file
+StripeErrorEnvelope           class     -> StripeClient        nested class        # its users · 1 reference in 1 file
+StripeEventData               class     -> StripeWebhook       nested class        # its users · 1 reference in 1 file
+StripeEventEnvelope           class     -> StripeWebhook       nested class        # its users · 1 reference in 1 file
+StripeEventObject             class     -> StripeWebhook       nested class        # its users · 2 references in 2 files
+StripePaymentIntent           class     -> StripeClient        nested class        # pinned · 15 references in 3 files
+StripePaymentMethod           class     -> StripeClient        nested class        # its users · 4 references in 1 file
+StripePayout                  class     -> StripeClient        nested class        # its users · 3 references in 2 files
+StripePayoutList              class     -> StripeClient        nested class        # its users · 1 reference in 1 file
+StripeReader                  class     -> StripeClient        nested class        # its users · 8 references in 1 file
+StripeReaderAction            class     -> StripeClient        nested class        # its users · 1 reference in 1 file
+StripeReaderPaymentAction     class     -> StripeClient        nested class        # its users · 1 reference in 1 file
+StripeRefund                  class     -> StripeClient        nested class        # its users · 4 references in 2 files
+StripeVerifiedEvent           class     -> StripeWebhook       nested class        # its users · 5 references in 2 files
+
+## stays
+StripeClient                  class     # a class with behaviour stays its own type
+StripePayments                class     # a class with behaviour stays its own type
+StripeTerminal                class     # a class with behaviour stays its own type
+StripeWebhook                 class     # a class with behaviour stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+
+## pins
+pin CheckoutLineItem -> StripeClient
+pin CheckoutSessionRequest -> StripeClient
+pin PaymentIntentRequest -> StripeClient
+pin StripePaymentIntent -> StripeClient
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+CheckoutLineItem              StripeClient.CheckoutLineItem              StripeClient.CheckoutLineItem
+CheckoutSessionRequest        StripeClient.CheckoutSessionRequest        StripeClient.CheckoutSessionRequest
+PaymentIntentRequest          StripeClient.PaymentIntentRequest          StripeClient.PaymentIntentRequest
+StripeBalanceSource           StripeClient.BalanceSource                 StripeClient.BalanceSource
+StripeBalanceTransaction      StripeClient.BalanceTransaction            StripeClient.BalanceTransaction
+StripeBalanceTransactionList  StripeClient.BalanceTransactionList        StripeClient.BalanceTransactionList
+StripeCard                    StripeClient.StripeCard                    StripeClient.CardDetails                   # needs a name: one word (candidate `Card`); yours
+StripeCheckoutSession         StripeClient.CheckoutSession               StripeClient.CheckoutSession
+StripeCoupon                  StripeClient.StripeCoupon                  StripeClient.Coupon                        # needs a name: one word (candidate `Coupon`); yours
+StripeCustomer                StripeClient.StripeCustomer                StripeClient.Customer                      # needs a name: one word (candidate `Customer`); yours
+StripeError                   StripeClient.StripeError                   StripeClient.ApiError                      # needs a name: one word (candidate `Error`); yours
+StripeErrorEnvelope           StripeClient.ErrorEnvelope                 StripeClient.ApiErrorEnvelope              # yours
+StripeEventData               StripeWebhook.EventData                    StripeWebhook.EventData
+StripeEventEnvelope           StripeWebhook.EventEnvelope                StripeWebhook.EventEnvelope
+StripeEventObject             StripeWebhook.EventObject                  StripeWebhook.EventObject
+StripePaymentIntent           StripeClient.PaymentIntent                 StripeClient.PaymentIntent
+StripePaymentMethod           StripeClient.PaymentMethod                 StripeClient.PaymentMethod
+StripePayout                  StripeClient.StripePayout                  StripeClient.BankPayout                    # needs a name: one word (candidate `Payout`); yours
+StripePayoutList              StripeClient.PayoutList                    StripeClient.BankPayoutList                # yours
+StripeReader                  StripeClient.StripeReader                  StripeClient.Reader                        # needs a name: one word (candidate `Reader`); yours
+StripeReaderAction            StripeClient.ReaderAction                  StripeClient.ReaderAction
+StripeReaderPaymentAction     StripeClient.ReaderPaymentAction           StripeClient.ReaderPaymentAction
+StripeRefund                  StripeClient.StripeRefund                  StripeClient.Refund                        # needs a name: one word (candidate `Refund`); yours
+StripeVerifiedEvent           StripeWebhook.VerifiedEvent                StripeWebhook.VerifiedEvent

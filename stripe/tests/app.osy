@@ -12,7 +12,7 @@ app StripeKitTests {
   tests "**/*.test.osy";
 
   // The kit asks for one host, and this app grants it — a package gets no authority from being depended on.
-  use Osysharp.Payments.Stripe@0 { egress "api.stripe.com"; }
+  use Osysharp.Payments.Stripe@1 { egress "api.stripe.com"; }
   // The tests STUB `Http.Post` and `Http.Get`, so this app names the capability it stubs. A dependency is not
   // inherited from a package: the kit's own `use Osysharp.Http;` puts `Http.*` in the KIT's scope, not its consumer's.
   use Osysharp.Http;

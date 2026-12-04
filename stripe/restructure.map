@@ -1,0 +1,26 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Payments.Stripe.CheckoutLineItem -> Osysharp.Payments.Stripe.StripeClient.CheckoutLineItem
+Osysharp.Payments.Stripe.CheckoutSessionRequest -> Osysharp.Payments.Stripe.StripeClient.CheckoutSessionRequest
+Osysharp.Payments.Stripe.PaymentIntentRequest -> Osysharp.Payments.Stripe.StripeClient.PaymentIntentRequest
+Osysharp.Payments.Stripe.StripeBalanceSource -> Osysharp.Payments.Stripe.StripeClient.BalanceSource
+Osysharp.Payments.Stripe.StripeBalanceTransaction -> Osysharp.Payments.Stripe.StripeClient.BalanceTransaction
+Osysharp.Payments.Stripe.StripeBalanceTransactionList -> Osysharp.Payments.Stripe.StripeClient.BalanceTransactionList
+Osysharp.Payments.Stripe.StripeCard -> Osysharp.Payments.Stripe.StripeClient.CardDetails
+Osysharp.Payments.Stripe.StripeCheckoutSession -> Osysharp.Payments.Stripe.StripeClient.CheckoutSession
+Osysharp.Payments.Stripe.StripeCoupon -> Osysharp.Payments.Stripe.StripeClient.Coupon
+Osysharp.Payments.Stripe.StripeCustomer -> Osysharp.Payments.Stripe.StripeClient.Customer
+Osysharp.Payments.Stripe.StripeError -> Osysharp.Payments.Stripe.StripeClient.ApiError
+Osysharp.Payments.Stripe.StripeErrorEnvelope -> Osysharp.Payments.Stripe.StripeClient.ApiErrorEnvelope
+Osysharp.Payments.Stripe.StripeEventData -> Osysharp.Payments.Stripe.StripeWebhook.EventData
+Osysharp.Payments.Stripe.StripeEventEnvelope -> Osysharp.Payments.Stripe.StripeWebhook.EventEnvelope
+Osysharp.Payments.Stripe.StripeEventObject -> Osysharp.Payments.Stripe.StripeWebhook.EventObject
+Osysharp.Payments.Stripe.StripePaymentIntent -> Osysharp.Payments.Stripe.StripeClient.PaymentIntent
+Osysharp.Payments.Stripe.StripePaymentMethod -> Osysharp.Payments.Stripe.StripeClient.PaymentMethod
+Osysharp.Payments.Stripe.StripePayout -> Osysharp.Payments.Stripe.StripeClient.BankPayout
+Osysharp.Payments.Stripe.StripePayoutList -> Osysharp.Payments.Stripe.StripeClient.BankPayoutList
+Osysharp.Payments.Stripe.StripeReader -> Osysharp.Payments.Stripe.StripeClient.Reader
+Osysharp.Payments.Stripe.StripeReaderAction -> Osysharp.Payments.Stripe.StripeClient.ReaderAction
+Osysharp.Payments.Stripe.StripeReaderPaymentAction -> Osysharp.Payments.Stripe.StripeClient.ReaderPaymentAction
+Osysharp.Payments.Stripe.StripeRefund -> Osysharp.Payments.Stripe.StripeClient.Refund
+Osysharp.Payments.Stripe.StripeVerifiedEvent -> Osysharp.Payments.Stripe.StripeWebhook.VerifiedEvent

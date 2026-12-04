@@ -1,0 +1,257 @@
+namespace Osysharp.Payments.Stripe;
+
+using Osysharp.Http;
+
+public partial class StripeClient {
+  // The Stripe API on the wire: what an app asks for (each request is sent form-encoded, through `FormBody`) and the
+  // JSON each call answers.
+
+  /// One payment to collect, as an app writes it.
+  public class PaymentIntentRequest {
+    /// ⛔ MINOR UNITS. 2000 is 20.00 SEK. Zero-decimal currencies (JPY, KRW) have no minor unit at all, so 2000 is
+    ///    ¥2000 — Stripe's own table is the authority and this kit does not second-guess it.
+    public long Amount = 0;
+    /// ISO 4217, lower case by convention: `sek`, `eur`, `usd`.
+    public string Currency = "";
+    /// An existing `cus_…` to charge, so the customer's saved cards are available.
+    public string? Customer;
+    /// What this is for. It appears on the customer's statement descriptor suffix and in your Stripe dashboard, and
+    /// it is the difference between a readable ledger and a list of ids.
+    public string? Description;
+    /// Stripe emails a receipt here once the payment succeeds. Test mode sends nothing, which is not a bug.
+    public string? ReceiptEmail;
+    /// Your own keys on the payment — `["order_id"] = "A-1001"`. See `FormBody.AddMap`: this is the join back to
+    /// your data and it is worth filling in every time.
+    public Dictionary<string, string> Metadata = new Dictionary<string, string>();
+    /// Leave empty to let Stripe offer whatever the account has enabled for the customer's country — which is how
+    /// Klarna, iDEAL and Swish appear without a code change. Set it (`["card"]`) only to deliberately narrow that.
+    public List<string> PaymentMethodTypes = [];
+    /// A kept `pm_…` of `Customer` to take it with, now, without the customer (`OffSession`).
+    public string? PaymentMethod;
+    /// Charge a kept way to pay while the customer is not there — a renewal. Confirms at once; a card whose bank wants
+    /// the customer to confirm it is refused rather than left waiting for someone who is not coming.
+    public bool OffSession = false;
+    /// AUTHORIZE now, capture later — for a shipped-goods flow where you must not take the money until dispatch.
+    /// The intent lands in `requires_capture` and `Capture` completes it. An uncaptured authorization expires,
+    /// typically in 7 days.
+    public bool CaptureLater = false;
+  }
+
+  /// One line on a hosted Checkout page. Either name an existing `Price`, or describe the item inline — not both.
+  public class CheckoutLineItem {
+    /// An existing `price_…` from your Stripe catalogue.
+    public string? Price;
+    /// Inline instead of a catalogue price: what the customer sees.
+    public string? ProductName;
+    /// Inline price, in minor units.
+    public long UnitAmount = 0;
+    /// Inline currency. Left empty, the session's own currency is used.
+    public string Currency = "";
+    public long Quantity = 1;
+  }
+
+  /// A hosted Checkout page to send a customer to.
+  public class CheckoutSessionRequest {
+    public List<CheckoutLineItem> LineItems = [];
+    /// Where Stripe returns the customer after payment. ⚠ REACHING IT IS NOT PROOF OF PAYMENT — a customer can open
+    /// that URL directly. Fulfil on the `checkout.session.completed` WEBHOOK, which is signed; treat this page as
+    /// "thank you", not as "paid".
+    public string SuccessUrl = "";
+    public string CancelUrl = "";
+    /// `payment` for one-off, `subscription` for recurring, `setup` to save a card without charging it.
+    public string Mode = "payment";
+    /// Prefills the email and, with it, the receipt.
+    public string? CustomerEmail;
+    /// An existing `cus_…`. Mutually exclusive with `CustomerEmail` — Stripe refuses both.
+    public string? Customer;
+    /// YOUR id for what this session pays for — an order reference, a booking. Stripe hands it back on the session and
+    /// on its `checkout.session.completed` event, which is how a webhook, or a return page asking Stripe, knows WHICH
+    /// order was paid without trusting anything the browser carried. Up to 200 characters.
+    public string? ClientReferenceId;
+    /// Stripe as MERCHANT OF RECORD ("Managed Payments") — on by default for new accounts, and it refuses any line
+    /// without a product tax code. It is for digital goods; a shop selling PHYSICAL things sets this `false`, or every
+    /// session is refused with "the product tax code is missing". Null leaves the account's default alone.
+    public bool? ManagedPayments;
+    /// Coupons taken off the whole session (`CreateCoupon`) — how a discount reaches a checkout page, whose lines
+    /// cannot be negative.
+    public List<string> Coupons = [];
+    public Dictionary<string, string> Metadata = new Dictionary<string, string>();
+    /// Keep the way the customer pays for charges without them (`payment` mode): Stripe makes a customer for it, the
+    /// page says the card is saved, and the payment intent carries the `pm_…` and `cus_…` a later charge takes.
+    public bool SaveForLater = false;
+  }
+
+  // The Stripe API as it comes BACK. Stripe takes form-encoded requests and answers JSON, so only this direction is
+  // deserialized — the request side is `FormBody`.
+  //
+  // ⚠ EVERY `id` IS `[ExternalName("id")]` ON A MEMBER CALLED SOMETHING ELSE. A materialized class gets an implicit
+  //   `Id`, so a member literally named `Id` collides with it; the wire mapping is what keeps the JSON honest. (The
+  //   same shape `Osysharp.Resend` and `demo/auth-demo` each had to discover by hand.)
+
+  /// A PaymentIntent — Stripe's record of one attempt to collect one amount.
+  ///
+  /// ⭐ `Status` IS THE BUSINESS OUTCOME, and reading it is not optional. A declined card is usually a 200 response
+  ///    carrying `requires_payment_method`, NOT an HTTP error — so a caller that only checks for an exception has
+  ///    written a payment flow that treats a decline as a success. The statuses worth branching on:
+  ///    `succeeded` · `requires_payment_method` (declined — ask for another card) · `requires_action` (3-D Secure:
+  ///    send the customer to `ClientSecret`) · `requires_capture` (authorized, awaiting `Capture`) · `canceled`.
+  public class PaymentIntent {
+    [ExternalName("id")] public string? IntentId;
+    [ExternalName("status")] public string? Status;
+    /// Minor units — 2000 is 20.00. See `FormBody.AddLong`.
+    [ExternalName("amount")] public long Amount;
+    [ExternalName("amount_received")] public long AmountReceived;
+    [ExternalName("currency")] public string? Currency;
+    /// What the BROWSER needs to confirm a card, and the only field here that is meant to leave the server. It is
+    /// scoped to this one intent and is not a credential for anything else — which is why handing it to the client is
+    /// the designed flow rather than a leak.
+    [ExternalName("client_secret")] public string? ClientSecret;
+    [ExternalName("customer")] public string? Customer;
+    [ExternalName("latest_charge")] public string? LatestCharge;
+    /// The `pm_…` it was paid with — with `Customer`, what a later charge without the customer takes.
+    [ExternalName("payment_method")] public string? PaymentMethod;
+    /// `off_session` when the way to pay was kept for later.
+    [ExternalName("setup_future_usage")] public string? SetupFutureUsage;
+    /// Why the last attempt failed — a decline, or the bank asking the customer to confirm it themselves.
+    [ExternalName("last_payment_error")] public ApiError? LastPaymentError;
+    /// The app's own keys on it — what a payment taken at a counter is checked against (`reference`).
+    [ExternalName("metadata")] public Dictionary<string, string>? Metadata;
+  }
+
+  /// A Stripe Terminal reader (`tmr_…`) as the API answers it — its state, and the last thing it was asked to do.
+  public class Reader {
+    [ExternalName("id")] public string? ReaderId;
+    /// `online` or `offline`.
+    [ExternalName("status")] public string? Status;
+    [ExternalName("action")] public ReaderAction? Action;
+  }
+
+  /// What a reader was last asked to do, and how that stands.
+  public class ReaderAction {
+    /// `process_payment_intent`, …
+    [ExternalName("type")] public string? Type;
+    /// `in_progress`, `succeeded` or `failed`.
+    [ExternalName("status")] public string? Status;
+    [ExternalName("failure_code")] public string? FailureCode;
+    [ExternalName("failure_message")] public string? FailureMessage;
+    [ExternalName("process_payment_intent")] public ReaderPaymentAction? ProcessPaymentIntent;
+  }
+
+  public class ReaderPaymentAction {
+    [ExternalName("payment_intent")] public string? PaymentIntent;
+  }
+
+  /// A way to pay kept on a customer. Only the card's brand and last four are here — enough to name it.
+  public class PaymentMethod {
+    [ExternalName("id")] public string? MethodId;
+    [ExternalName("type")] public string? Type;
+    [ExternalName("card")] public CardDetails? Card;
+  }
+
+  public class CardDetails {
+    /// `visa` · `mastercard` · `amex` …
+    [ExternalName("brand")] public string? Brand;
+    [ExternalName("last4")] public string? Last4;
+  }
+
+  /// A Checkout Session — the hosted payment page, and the shortest path to taking money.
+  ///
+  /// ⚑ REACH FOR THIS BEFORE PaymentIntent. Checkout is a URL you redirect to; Stripe hosts the form, handles 3-D
+  ///   Secure, Apple Pay, Klarna and the PCI surface, and sends the customer back. A PaymentIntent is the right answer
+  ///   when you are building your own card form and have decided to own that.
+  public class CheckoutSession {
+    [ExternalName("id")] public string? SessionId;
+    /// Where to send the customer. A session is useless without it, and it expires — create one per attempt.
+    [ExternalName("url")] public string? Url;
+    /// `open` · `complete` · `expired`.
+    [ExternalName("status")] public string? Status;
+    /// `unpaid` · `paid` · `no_payment_required`. ⚠ THIS, not `status`, is what says you were paid.
+    [ExternalName("payment_status")] public string? PaymentStatus;
+    [ExternalName("payment_intent")] public string? PaymentIntent;
+    [ExternalName("amount_total")] public long AmountTotal;
+    [ExternalName("currency")] public string? Currency;
+    /// The `ClientReferenceId` the session was created with — your order, as Stripe reports it back.
+    [ExternalName("client_reference_id")] public string? ClientReferenceId;
+    /// The `cus_…` the session paid as — made by the session when it kept the way to pay.
+    [ExternalName("customer")] public string? Customer;
+  }
+
+  /// A payout to the account's bank. `ArrivalDate` is Unix seconds.
+  public class BankPayout {
+    [ExternalName("id")] public string? PayoutId;
+    [ExternalName("amount")] public long Amount;
+    [ExternalName("arrival_date")] public long ArrivalDate;
+    [ExternalName("currency")] public string? Currency;
+    [ExternalName("status")] public string? Status;
+  }
+
+  public class BankPayoutList {
+    [ExternalName("data")] public List<BankPayout> Data = [];
+    [ExternalName("has_more")] public bool HasMore;
+  }
+
+  /// What a balance transaction came from — expanded, so a charge or a refund names its payment intent.
+  public class BalanceSource {
+    [ExternalName("id")] public string? Id;
+    [ExternalName("payment_intent")] public string? PaymentIntent;
+  }
+
+  /// One movement of the balance a payout settles: a charge, a refund, a fee — with the fee Stripe took on it.
+  public class BalanceTransaction {
+    [ExternalName("id")] public string? TransactionId;
+    [ExternalName("amount")] public long Amount;
+    [ExternalName("fee")] public long Fee;
+    [ExternalName("net")] public long Net;
+    /// Set when Stripe converted the payment into the balance's currency: `amount` = the payment's amount × this.
+    [ExternalName("exchange_rate")] public decimal? ExchangeRate;
+    /// `charge`, `payment`, `refund`, `payment_refund`, `stripe_fee`, `payout`, `adjustment`…
+    [ExternalName("type")] public string? Type;
+    [ExternalName("source")] public BalanceSource? Source;
+  }
+
+  public class BalanceTransactionList {
+    [ExternalName("data")] public List<BalanceTransaction> Data = [];
+    [ExternalName("has_more")] public bool HasMore;
+  }
+
+  /// A coupon — here always a one-off amount taken off one checkout session.
+  public class Coupon {
+    [ExternalName("id")] public string? CouponId;
+    [ExternalName("amount_off")] public long? AmountOff;
+  }
+
+  /// A customer, so a second payment does not ask for the card again.
+  public class Customer {
+    [ExternalName("id")] public string? CustomerId;
+    [ExternalName("email")] public string? Email;
+    [ExternalName("name")] public string? Name;
+  }
+
+  /// A refund. `Status` is `succeeded` · `pending` · `failed` · `canceled` — and `pending` is normal for several
+  /// payment methods, so a flow that treats anything but `succeeded` as a failure will report false alarms.
+  public class Refund {
+    [ExternalName("id")] public string? RefundId;
+    [ExternalName("status")] public string? Status;
+    [ExternalName("amount")] public long Amount;
+    [ExternalName("currency")] public string? Currency;
+    [ExternalName("payment_intent")] public string? PaymentIntent;
+  }
+
+  /// What Stripe says when it refuses, and it says a great deal — `type` classifies the fault, `code` names it,
+  /// `decline_code` is the ISSUER's reason, and `param` names the field. A failure message that quotes all four sends
+  /// the reader to the right place; a status code alone sends them to a status-code table.
+  public class ApiError {
+    [ExternalName("type")] public string? Type;
+    [ExternalName("code")] public string? Code;
+    [ExternalName("decline_code")] public string? DeclineCode;
+    [ExternalName("message")] public string? Message;
+    [ExternalName("param")] public string? Param;
+    /// The failed request in YOUR Stripe dashboard — the fastest way to see what Stripe saw.
+    [ExternalName("request_log_url")] public string? RequestLogUrl;
+  }
+
+  /// The envelope every Stripe error arrives in.
+  public class ApiErrorEnvelope {
+    [ExternalName("error")] public ApiError? Error;
+  }
+}

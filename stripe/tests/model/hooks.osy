@@ -23,14 +23,14 @@ string RotationSignatureFor(string oldSecret, string newSecret, string payload, 
 
 long NowSeconds() { return DateTimeOffset.UtcNow.ToUnixTimeSeconds(); }
 
-StripeVerifiedEvent VerifyHook(string payload, string header) {
+StripeWebhook.VerifiedEvent VerifyHook(string payload, string header) {
   return new StripeWebhook { SigningSecret = "whsec_test" }.Verify(payload, header);
 }
 
-StripeVerifiedEvent VerifyHookWithTolerance(string payload, string header, long tolerance) {
+StripeWebhook.VerifiedEvent VerifyHookWithTolerance(string payload, string header, long tolerance) {
   return new StripeWebhook { SigningSecret = "whsec_test", ToleranceSeconds = tolerance }.Verify(payload, header);
 }
 
-StripeVerifiedEvent VerifyHookWithNoSecret(string payload, string header) {
+StripeWebhook.VerifiedEvent VerifyHookWithNoSecret(string payload, string header) {
   return new StripeWebhook().Verify(payload, header);
 }
