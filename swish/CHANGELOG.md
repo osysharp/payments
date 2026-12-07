@@ -18,5 +18,6 @@
   - `SwishReference(…)` → `SwishClient.Reference(…)`
   - `SwishRefund` → `SwishClient.Refund` (a class)
   - `SwishRefundBody` → `SwishClient.RefundBody` (a class)
+- No longer public, so a project cannot name it: the class `SwishOpened`. It is `SwishPayments`'s own now.
 - Published tools, actions and actors keep their names: what calls them by name is unchanged.
 - A project moves when it bumps the kit: `use Osysharp.Payments.Swish@1;`, then the calls above.
