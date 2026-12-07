@@ -1,0 +1,121 @@
+# restructure.plan — Osysharp.Payments
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 15 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 15 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 35 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall         app
+../../Apps/grounds-and-grapes         app
+../../Apps/rust-and-chrome            app
+../../Apps/thrift-store/second-round  app
+../bookkeeping                        package
+../bookkeeping/tests                  app
+../discounts/tests                    app
+../klarna                             package
+../klarna/tests                       app
+../look-atelier/tests                 app
+../look-boutique/tests                app
+../look-drop/tests                    app
+../look-fitting/tests                 app
+../look-index/tests                   app
+../look-kiosk/tests                   app
+../look-loud/tests                    app
+../look-rail/tests                    app
+../look-studio/tests                  app
+../look-swap/tests                    app
+../offer-sales                        package
+../offer-sales-memberships/tests      app
+../offer-sales-prepaid-credits/tests  app
+../offer-sales/tests                  app
+../privacy-offer-sales/tests          app
+../reviews/tests                      app
+../shop                               package
+../shop-agents/tests                  app
+../shop/tests                         app
+../stripe                             package
+../stripe/tests                       app
+../subscriptions                      package
+../subscriptions/tests                app
+../swish                              package
+../swish/tests                        app
+../../starters/shop                   app
+
+## docs — 4 pages read, 31 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/project/package.md
+../../Docs/reference/ui/offer-sales-kit.md
+../../Docs/reference/ui/shop-listing.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:33
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:45
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:50
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:300
+# left untouched, does not parse as Osy#: ../../Docs/reference/project/package.md:1282
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/offer-sales-kit.md:52
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/shop-listing.md:36
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/shop-listing.md:46
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+PaymentLine             class     -> model/PaymentLine.osy   # from model/Contract.osy
+PaymentRequest          class     -> model/PaymentRequest.osy # from model/Contract.osy
+PaymentStart            class     -> model/PaymentStart.osy  # from model/Contract.osy
+PaymentState            enum      -> model/PaymentState.osy  # from model/Contract.osy
+PaymentCheck            class     -> model/PaymentCheck.osy  # from model/Contract.osy
+RefundState             enum      -> model/RefundState.osy   # from model/Contract.osy
+PaymentRefund           class     -> model/PaymentRefund.osy # from model/Contract.osy
+PaymentEventKind        enum      -> model/PaymentEventKind.osy # from model/Contract.osy
+PaymentEvent            class     -> model/PaymentEvent.osy  # from model/Contract.osy
+PayoutLine              class     -> model/PayoutLine.osy    # from model/Contract.osy
+Payout                  class     -> model/Payout.osy        # from model/Contract.osy
+IPaymentProvider        interface -> model/IPaymentProvider.osy # from model/Contract.osy
+CounterPaymentStart     class     -> model/CounterPaymentStart.osy # from model/Contract.osy
+ICounterPayment         interface -> model/ICounterPayment.osy # from model/Contract.osy
+
+## stays
+CounterPaymentStart     class     # kept a type of its own: your `keep` line
+ICounterPayment         interface # an interface stays its own type
+IPaymentProvider        interface # an interface stays its own type
+ManualPayment           class     # a class with behaviour stays its own type
+PaymentCheck            class     # kept a type of its own: your `keep` line
+PaymentEvent            class     # kept a type of its own: your `keep` line
+PaymentEventKind        enum      # an enum keeps its name and place (it may type a stored field)
+PaymentLine             class     # kept a type of its own: your `keep` line
+PaymentRefund           class     # kept a type of its own: your `keep` line
+PaymentRequest          class     # kept a type of its own: your `keep` line
+PaymentStart            class     # kept a type of its own: your `keep` line
+PaymentState            enum      # an enum keeps its name and place (it may type a stored field)
+Payout                  class     # kept a type of its own: your `keep` line
+PayoutLine              class     # kept a type of its own: your `keep` line
+RefundState             enum      # an enum keeps its name and place (it may type a stored field)
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+
+## pins
+keep CounterPaymentStart
+keep PaymentCheck
+keep PaymentEvent
+keep PaymentLine
+keep PaymentRefund
+keep PaymentRequest
+keep PaymentStart
+keep Payout
+keep PayoutLine
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

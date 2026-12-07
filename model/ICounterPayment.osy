@@ -1,0 +1,31 @@
+namespace Osysharp.Payments;
+
+/// A way to take money from a customer standing at a shop's counter: the payment starts on the provider's own device or
+/// app (a card reader, the customer's Swish), and the counter asks how it stands until it is paid.
+///
+/// ⚑ A PAYMENT TAKEN THIS WAY IS REFUNDED LIKE ANY OTHER: `RefundsThrough` names the ONLINE provider (in the app's
+///   `Payments`) whose `Refund` gives it back, so a counter sale and a web sale go back through one path — Swish's
+///   counter payment through Swish, a card on Stripe's reader through Stripe.
+///
+/// ⛔ AS WITH `Check`, ONLY THE PROVIDER SAYS IT IS PAID. `CheckAtCounter` asks the provider with the app's own
+///    credentials and answers `Paid` only for this reference and this amount.
+public interface ICounterPayment {
+  /// Stable and lowercase — "swish-counter", "stripe-terminal". What the counter chooses by.
+  string Key { get; }
+  /// What the counter's button says — "Swish", "Card on the reader".
+  string Label { get; }
+  /// The key of the provider in the app's `Payments` that refunds a payment taken this way — "swish", "stripe".
+  string RefundsThrough { get; }
+  /// Whether it can be offered now — its credentials and its device are set.
+  bool IsReady();
+  /// "" when it can take `currency` (ISO 4217); otherwise why not — as `IPaymentProvider.CurrencyRefusal`.
+  string CounterCurrencyRefusal(string currency);
+  /// Begin taking `request` in person. Throws a sentence for the counter when the provider refuses.
+  [Effects(Effect.Spends)]
+  CounterPaymentStart StartAtCounter(PaymentRequest request);
+  /// How the payment `providerRef` stands, for `reference` and `amount` (minor units): `Paid`, `Pending` while the
+  /// customer is still paying, or `Failed` with a sentence for the counter.
+  PaymentCheck CheckAtCounter(string reference, long amount, string providerRef);
+  /// Withdraw a payment the customer has not made — the counter changed its mind. One already paid is left as it is.
+  void CancelAtCounter(string providerRef);
+}

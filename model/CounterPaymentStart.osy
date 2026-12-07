@@ -1,0 +1,13 @@
+namespace Osysharp.Payments;
+
+/// What the counter shows once an in-person payment has begun: a picture the customer scans (Swish's QR code), or what
+/// the person at the counter tells them (a card reader waiting for the card).
+public class CounterPaymentStart {
+  /// The provider's id for this payment — what `CheckAtCounter`, `CancelAtCounter` and, once paid, a refund are made
+  /// against.
+  public string ProviderRef = "";
+  /// A PNG the customer scans with their own phone — null when there is nothing to scan (a card reader).
+  public byte[]? Qr = null;
+  /// One sentence for the counter — "Tap or insert the card on the reader."
+  public string Instructions = "";
+}

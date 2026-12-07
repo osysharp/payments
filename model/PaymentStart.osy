@@ -1,0 +1,11 @@
+namespace Osysharp.Payments;
+
+/// How a payment continues once started.
+public class PaymentStart {
+  /// Send the customer here. Empty for a payment that needs nothing more from them now (a bank transfer).
+  public string RedirectUrl = "";
+  /// The provider's own id for the payment, when it has one already.
+  public string? ProviderRef;
+  /// What to tell the customer when there is no page to send them to — "Transfer 1 290 kr to …".
+  public string? Instructions;
+}

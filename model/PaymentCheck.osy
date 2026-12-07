@@ -1,0 +1,15 @@
+namespace Osysharp.Payments;
+
+/// What the provider says about a payment — asked of the PROVIDER, never read off a return address.
+public class PaymentCheck {
+  public PaymentState State = PaymentState.NotPaid;
+  /// The provider's id for the payment, which `Capture`, `Refund` and `Cancel` take.
+  public string ProviderRef = "";
+  /// A sentence for the customer when the payment has not gone through.
+  public string Message = "";
+  /// The way to pay the provider kept, when the request asked (`SaveMethod`) — what `ChargeSaved` takes. The
+  /// provider's own reference, meaningless without the app's credentials; still, keep it where only the shop reads it.
+  public string SavedMethod = "";
+  /// What the customer calls it — "Visa •••• 4242".
+  public string SavedMethodLabel = "";
+}

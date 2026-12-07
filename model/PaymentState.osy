@@ -1,0 +1,11 @@
+namespace Osysharp.Payments;
+
+public enum PaymentState {
+  [Label("Not paid")] NotPaid,
+  /// The money is promised and will be taken on `Capture` — Klarna's state between checkout and shipping.
+  [Label("Authorised")] Authorized,
+  [Label("Paid")] Paid,
+  /// The provider has not decided yet (a fraud check, a bank still processing).
+  [Label("Pending")] Pending,
+  [Label("Failed")] Failed,
+}

@@ -1,0 +1,7 @@
+namespace Osysharp.Payments;
+
+public class PaymentRefund {
+  public RefundState State = RefundState.Pending;
+  /// The provider's id for the refund, when it has one — events about it name it.
+  public string RefundRef = "";
+}

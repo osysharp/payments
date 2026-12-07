@@ -1,0 +1,14 @@
+namespace Osysharp.Payments;
+
+/// One line of what is being paid for — the provider shows it to the customer, and some (Klarna) require it.
+/// One line of what is paid for. A line with a NEGATIVE `UnitPrice` is a discount — a code, points — and the lines
+/// together always add up to the request's `Amount`; each provider shows a discount its own way.
+public class PaymentLine {
+  public string Name = "";
+  public long Quantity = 1;
+  /// Minor units, tax included — 12900 is 129.00.
+  public long UnitPrice = 0;
+  /// Basis points — 2500 is 25 %. Zero when the seller states no tax.
+  public long TaxRate = 0;
+  public string? Reference;
+}

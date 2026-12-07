@@ -1,0 +1,35 @@
+namespace Osysharp.Payments;
+
+/// A payment the app wants taken.
+public class PaymentRequest {
+  /// The app's OWN reference for what is being paid — an order number. Every answer about this payment is checked
+  /// against it: a provider's confirmation for another reference is not a confirmation for this one.
+  public string Reference = "";
+  /// ISO 4217 — "EUR", "SEK", "USD".
+  public string Currency = "";
+  /// Minor units, the whole amount — it equals the lines' total.
+  public long Amount = 0;
+  public List<PaymentLine> Lines = [];
+  public string? CustomerEmail;
+  /// The customer's mobile number, international without the plus — "46701234567" — for a provider that sends the
+  /// request to the payer's phone (Swish e-commerce). Null, and such a provider hands the customer a QR code or a link
+  /// to its app instead.
+  public string? CustomerPhone;
+  /// What the provider's page says this is — "Rust & Chrome — order RC-1041".
+  public string Description = "";
+  /// ISO 3166 alpha-2 and a locale, for providers that sell per market ("SE", "sv-SE").
+  public string? Country;
+  public string? Locale;
+  /// Where the customer comes back after paying. Contains `{token}`, which the provider replaces with its own
+  /// placeholder for the value `Check` needs — a session id, an order id.
+  public string ReturnUrl = "";
+  /// Where the customer comes back after giving up.
+  public string CancelUrl = "";
+  /// Where the provider may post events about this payment, for providers that are told a URL per payment.
+  public string EventsUrl = "";
+  /// A key that makes a retried start ONE payment, not two — the app's own id for the thing being paid.
+  public string IdempotencyKey = "";
+  /// Keep the way the customer pays, for later charges they are not there for — a subscription's renewals. The
+  /// provider's page says so to the customer. A provider that cannot (`SavesMethods` false) ignores it.
+  public bool SaveMethod = false;
+}

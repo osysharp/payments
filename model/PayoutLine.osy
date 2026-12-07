@@ -1,0 +1,19 @@
+namespace Osysharp.Payments;
+
+/// A way to pay. Implement it for a provider, list an instance of it in your app, and the app offers it.
+///
+/// ⛔ A RETURN ADDRESS OR A WEBHOOK BODY IS A CLAIM. `Check` asks the provider itself, with the app's own
+///    credentials, and must answer `Paid` only for THIS reference and THIS amount.
+/// One payment a payout covers — a sale, a refund taken back, or a fee — in the provider's own terms.
+public class PayoutLine {
+  /// The provider's reference for the payment — what `PaymentStart.ProviderRef` / `PaymentCheck.ProviderRef` gave
+  /// the app, so the line finds its order. Empty for a line that is not one payment (a fee, an adjustment).
+  public string ProviderRef = "";
+  /// "sale", "refund", "fee" or "other".
+  public string Kind = "other";
+  /// Minor units, signed: a sale adds, a refund takes away.
+  public long Amount = 0;
+  /// When the provider CONVERTED the payment into the payout's currency: how many of the payout's currency one unit of
+  /// the payment's bought (Stripe's `exchange_rate`). 0 when it was not converted — the payout is in its currency.
+  public decimal SettledRate = 0;
+}

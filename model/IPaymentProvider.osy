@@ -1,0 +1,58 @@
+namespace Osysharp.Payments;
+
+/// A payment provider: what a checkout calls to take a payment, and to confirm, capture, refund or cancel it.
+/// need: take a payment, charge a card at checkout, refund a payment, plug in a payment provider
+public interface IPaymentProvider {
+  /// Stable, short, lowercase letters and digits — "stripe", "klarna", "banktransfer". It is stored with what was
+  /// paid, so it must not change once a payment has been taken with it.
+  string Key { get; }
+  /// What the customer chooses — "Card", "Klarna", "Bank transfer".
+  string Label { get; }
+  /// One line under the label.
+  string Description { get; }
+  /// True when the money is taken on `Capture` rather than at checkout — the app then captures when it ships.
+  bool CapturesLater { get; }
+  /// True for a payment with no provider behind it — a transfer or cash — which staff mark as paid by hand.
+  bool IsManual { get; }
+  /// The request headers `HandleEvent` needs — a webhook's signature header. The app's events endpoint declares them
+  /// (`Headers = [...]`), and the app hands their values in.
+  List<string> EventHeaders { get; }
+
+  /// True when it can keep a way to pay for charges the customer is not there for (`PaymentRequest.SaveMethod`).
+  bool SavesMethods { get; }
+
+  /// Whether it can be offered right now — its credentials are set, its market is configured.
+  bool IsReady();
+  /// "" when it can take money in `currency` (ISO 4217) from a buyer in `country` (ISO 3166 alpha-2, "" while the
+  /// checkout does not know it yet); otherwise a sentence saying why not, which a desk shows beside it — "Swish moves
+  /// Swedish kronor only, and this is priced in EUR." `sellers` is the seller's OWN currency — the one its books and
+  /// its bank accounts are in — for a provider bound to an account (a transfer) that takes only what the account does.
+  /// A provider that refuses is not offered at a checkout in that currency, and its `Start` refuses a request in it too.
+  string CurrencyRefusal(string currency, string country, string sellers);
+  /// Start paying. Answers where to send the customer, or instructions when there is nowhere.
+  PaymentStart Start(PaymentRequest request);
+  /// What the provider says about the payment the customer came back from; `token` is what replaced `{token}` in
+  /// the return address.
+  PaymentCheck Check(string reference, long amount, string token);
+  /// Take authorised money. Minor units; 0 is all of it.
+  [Effects(Effect.Spends)]
+  void Capture(string providerRef, long amount);
+  /// Give money back. Minor units; 0 is all of it. `idempotencyKey` makes a retried refund one refund.
+  [Effects(Effect.Spends)]
+  PaymentRefund Refund(string providerRef, long amount, string reason, string idempotencyKey);
+  /// Release a payment that was authorised and never captured.
+  void Cancel(string providerRef);
+  /// Read a webhook. Verifies it (a signature, or by asking the provider) and answers what it means; throws for a
+  /// request the provider did not send.
+  List<PaymentEvent> HandleEvent(string body, Dictionary<string, string> headers);
+  /// Take `request` from a way to pay kept earlier (`PaymentCheck.SavedMethod`), with the customer not there — a
+  /// renewal. Answers `Paid`, `Pending` (the bank is still deciding) or `Failed` with a sentence for the customer
+  /// (declined, expired, or the bank wants them to confirm it themselves). Never throws for a refusal.
+  [Effects(Effect.Spends)]
+  PaymentCheck ChargeSaved(string savedMethod, PaymentRequest request);
+  /// Stop keeping a saved way to pay — the customer removed it.
+  void ForgetMethod(string savedMethod);
+  /// What the provider paid out between `from` and `to` (arrival dates), with the payments each covers and the fees it
+  /// kept — how the bank line explains itself. Empty for a provider that pays nothing out (a bank transfer).
+  List<Payout> Payouts(DateTime from, DateTime to);
+}

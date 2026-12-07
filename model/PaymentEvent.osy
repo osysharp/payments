@@ -1,0 +1,16 @@
+namespace Osysharp.Payments;
+
+/// A provider's webhook, read into the one shape every provider answers in.
+public class PaymentEvent {
+  public PaymentEventKind Kind = PaymentEventKind.Other;
+  public string Reference = "";
+  public string ProviderRef = "";
+  public PaymentState State = PaymentState.NotPaid;
+  public string RefundRef = "";
+  public RefundState RefundState = RefundState.Pending;
+  /// Minor units, when the event carries an amount.
+  public long Amount = 0;
+  /// As on `PaymentCheck`: the way to pay the provider kept for this payment, when it was asked to.
+  public string SavedMethod = "";
+  public string SavedMethodLabel = "";
+}

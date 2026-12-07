@@ -16,7 +16,7 @@ invoice paid later. The customer is told how to pay, and staff mark the payment 
 ```osy
 app MyShop {
   use Osysharp.Payments@0;
-  use Osysharp.Payments.Stripe@0 { egress "api.stripe.com"; }   // a provider package, when you want one
+  use Osysharp.Payments.Stripe@1 { egress "api.stripe.com"; }   // a provider package, when you want one
   …
 }
 ```
@@ -54,7 +54,7 @@ Provider packages: `Osysharp.Payments.Stripe`, `Osysharp.Payments.Klarna`, `Osys
 
 ## Source and package
 
-- Source: `model/Contract.osy` (the contract and its records) and `model/ManualPayment.osy`.
+- Source: `model/`, one file per type: the contract (`IPaymentProvider.osy`, `ICounterPayment.osy`), its records (`PaymentRequest.osy`, `PaymentEvent.osy`, `Payout.osy`, …) and `ManualPayment.osy`.
 - Tests: `tests/`.
 - Package: `use Osysharp.Payments@0;` — `osy lock` fetches the release archive from this repository's releases.
 

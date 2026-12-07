@@ -1,0 +1,15 @@
+namespace Osysharp.Payments;
+
+/// Money the provider paid out to the shop's bank: what arrived, what it kept, and what it was for.
+public class Payout {
+  /// The provider's id for the payout — what the bank statement shows beside it.
+  public string Id = "";
+  /// When it reaches the bank.
+  public DateTime PaidAt;
+  public string Currency = "";
+  /// Minor units — what arrives in the bank.
+  public long Net = 0;
+  /// Minor units, positive — what the provider kept.
+  public long Fees = 0;
+  public List<PayoutLine> Lines = [];
+}

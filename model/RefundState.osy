@@ -1,0 +1,7 @@
+namespace Osysharp.Payments;
+
+public enum RefundState {
+  [Label("Pending")] Pending,
+  [Label("Refunded")] Succeeded,
+  [Label("Failed")] Failed,
+}

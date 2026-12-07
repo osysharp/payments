@@ -1,0 +1,10 @@
+namespace Osysharp.Payments;
+
+public enum PaymentEventKind {
+  /// The payment identified by `Reference` is paid (or authorised, for a provider that captures later).
+  Paid,
+  /// A refund changed state.
+  Refund,
+  /// Something the app need not act on; recorded, ignored.
+  Other,
+}
